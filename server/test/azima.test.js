@@ -13,7 +13,7 @@ before(() => new Promise((ok) => { srv = app.listen(0, () => { B = `http://local
 after(() => srv.close());
 
 test('azima invitation flow', async () => {
-  const reg = await call('/auth/register-host', { method: 'POST', body: { name: 'حسين', phone: '07709990000', password: 'secret1' } });
+  const reg = await call('/az/auth/register', { method: 'POST', body: { name: 'حسين', phone: '07709990000', password: 'secret1' } });
   assert.equal(reg.status, 200); const T = reg.data.token;
   const ev = (kind, audience, design, music = null) => ({ kind, audience, lang: 'ar', design, text_id: 'w1', fields: { groom: 'علي', bride: 'زهراء', date: '2030-05-01', time: '19:00' }, music });
   // free package: free design works publicly
@@ -34,7 +34,8 @@ test('azima invitation flow', async () => {
   // pay (mock)
   const pay = (await call(`/az/packages/${bundle.id}/checkout`, { method: 'POST', token: T, body: { method: 'mock' } })).data;
   assert.equal(pay.amount, 30000);
-  await call(`/pay/mock/${pay.paymentId}/confirm`, { method: 'POST', body: {} });
+  await call(`/az/pay/${pay.paymentId}/mock`, { method: 'POST', body: {} });
+  assert.equal((await call(`/az/pay/${pay.paymentId}`)).data.status, 'success');
   pub = (await call(`/az/i/${men.slug}`)).data;
   assert.equal(pub.locked, false); assert.equal(pub.music, 'oud');
   assert.ok(pub.siblings.some((s) => s.kind === 'mashya'), 'bundle siblings visible');
@@ -43,10 +44,14 @@ test('azima invitation flow', async () => {
   await call(`/az/i/${men.slug}/rsvp`, { method: 'POST', body: { name: 'أبو حيدر', count: 4, device: 'd1' } });
   await call(`/az/i/${men.slug}/rsvp`, { method: 'POST', body: { name: 'أبو حيدر', count: 5, device: 'd1' } });
   await call(`/az/i/${men.slug}/rsvp`, { method: 'POST', body: { name: 'سجاد', attending: false, device: 'd2' } });
+  // login works, wrong password rejected
+  assert.equal((await call('/az/auth/login', { method: 'POST', body: { phone: '07709990000', password: 'secret1' } })).status, 200);
+  assert.equal((await call('/az/auth/login', { method: 'POST', body: { phone: '07709990000', password: 'nope' } })).status, 401);
+  // provider tokens from other products can't access azima
   const after = (await call('/az/packages', { token: T })).data.find((p) => p.id === bundle.id).events.find((e) => e.id === men.id);
   assert.equal(after.guests, 5); assert.equal(after.responses, 2); assert.equal(after.declined, 1);
   // other hosts can't see the guest list
-  const other = (await call('/auth/register-host', { method: 'POST', body: { name: 'غريب', phone: '07709990001', password: 'secret1' } })).data.token;
+  const other = (await call('/az/auth/register', { method: 'POST', body: { name: 'غريب', phone: '07709990001', password: 'secret1' } })).data.token;
   assert.equal((await call(`/az/events/${men.id}/rsvps`, { token: other })).status, 404);
   // free RSVP cap = 20
   const free = pkgs.find((p) => p.type === 'single').events[0];

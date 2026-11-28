@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY,
   phone TEXT UNIQUE NOT NULL,
   name TEXT NOT NULL,
-  role TEXT NOT NULL CHECK (role IN ('admin','provider','collector','subscriber','doctor','secretary','host')),
+  role TEXT NOT NULL CHECK (role IN ('admin','provider','collector','subscriber','doctor','secretary')),
   password_hash TEXT,
   provider_id INTEGER,
   clinic_id INTEGER,
@@ -65,7 +65,7 @@ CREATE TABLE IF NOT EXISTS payments (
   invoice_id INTEGER REFERENCES invoices(id) ON DELETE CASCADE,
   provider_id INTEGER,
   clinic_id INTEGER,
-  purpose TEXT NOT NULL DEFAULT 'invoice' CHECK (purpose IN ('invoice','plan','clinic_plan','azima')),
+  purpose TEXT NOT NULL DEFAULT 'invoice' CHECK (purpose IN ('invoice','plan','clinic_plan')),
   meta TEXT,
   amount INTEGER NOT NULL,
   fee INTEGER NOT NULL DEFAULT 0,
@@ -137,45 +137,6 @@ CREATE TABLE IF NOT EXISTS tickets (
   UNIQUE(clinic_id, day, number)
 );
 CREATE INDEX IF NOT EXISTS tickets_day ON tickets(clinic_id, day, status);
--- ───── عزيمة: الدعوات الإلكترونية ─────
-CREATE TABLE IF NOT EXISTS az_packages (
-  id INTEGER PRIMARY KEY,
-  owner_id INTEGER NOT NULL REFERENCES users(id),
-  type TEXT NOT NULL CHECK (type IN ('single','bundle','business')),
-  title TEXT NOT NULL,
-  paid INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT DEFAULT (datetime('now'))
-);
-CREATE TABLE IF NOT EXISTS az_events (
-  id INTEGER PRIMARY KEY,
-  package_id INTEGER NOT NULL REFERENCES az_packages(id) ON DELETE CASCADE,
-  slug TEXT UNIQUE NOT NULL,
-  kind TEXT NOT NULL,
-  audience TEXT NOT NULL DEFAULT 'all' CHECK (audience IN ('all','men','women')),
-  lang TEXT NOT NULL DEFAULT 'ar' CHECK (lang IN ('ar','en','ku')),
-  design TEXT NOT NULL,
-  header TEXT,
-  text_id TEXT,
-  custom_text TEXT,
-  fields TEXT NOT NULL DEFAULT '{}',
-  photo_url TEXT,
-  music TEXT,
-  rsvp INTEGER NOT NULL DEFAULT 1,
-  views INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT DEFAULT (datetime('now'))
-);
-CREATE TABLE IF NOT EXISTS az_rsvps (
-  id INTEGER PRIMARY KEY,
-  event_id INTEGER NOT NULL REFERENCES az_events(id) ON DELETE CASCADE,
-  name TEXT NOT NULL,
-  phone TEXT,
-  attending INTEGER NOT NULL DEFAULT 1,
-  count INTEGER NOT NULL DEFAULT 1,
-  message TEXT,
-  device TEXT,
-  created_at TEXT DEFAULT (datetime('now'))
-);
-CREATE INDEX IF NOT EXISTS az_rsvps_event ON az_rsvps(event_id);
 CREATE TABLE IF NOT EXISTS otps (
   phone TEXT PRIMARY KEY,
   code TEXT NOT NULL,

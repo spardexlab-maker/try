@@ -82,9 +82,6 @@ function applyPayment(paymentId) {
       const inv = one('SELECT * FROM invoices WHERE id=?', pay.invoice_id);
       const paid = Math.min(inv.amount, inv.paid + pay.amount);
       run('UPDATE invoices SET paid=?, status=? WHERE id=?', paid, paid >= inv.amount ? 'paid' : 'partial', inv.id);
-    } else if (pay.purpose === 'azima') {
-      const { packageId } = JSON.parse(pay.meta);
-      run('UPDATE az_packages SET paid=1 WHERE id=?', packageId);
     } else if (pay.purpose === 'clinic_plan') {
       const { plan, months } = JSON.parse(pay.meta);
       const c = one('SELECT * FROM clinics WHERE id=?', pay.clinic_id);
@@ -346,13 +343,15 @@ async function startPayment({ purpose, providerId = null, clinicId = null, invoi
   }
 }
 
-app.get('/api/pay/zaincash/return', wrap((req, res) => {
+app.get('/api/pay/zaincash/return', wrap(async (req, res) => {
   const r = gateways.zaincash.verifyReturn(req.query.token);
+  if (String(r.orderId).startsWith('AZ-')) return res.redirect(await azima.handleGatewayResult(r.orderId, r.ok));
   const pay = one('SELECT * FROM payments WHERE id=?', Number(r.orderId));
   if (pay) { if (r.ok) applyPayment(pay.id); else run("UPDATE payments SET status='failed' WHERE id=? AND status='pending'", pay.id); }
   res.redirect(`/paid/${pay?.id || 0}`);
 }));
 app.post('/api/pay/fib/callback', wrap(async (req, res) => {
+  if (String(req.query.order).startsWith('AZ-')) { await azima.fibCheck(req.query.order); return res.json({ ok: true }); }
   const pay = one('SELECT * FROM payments WHERE id=?', Number(req.query.order));
   // لا نثق بجسم الطلب — نتحقق من الحالة مباشرة من FIB
   if (pay && pay.external_id) {
@@ -454,7 +453,7 @@ A.put('/providers/:id', wrap((req, res) => {
 app.use('/api/admin', A);
 
 require('./dawri')(app, { auth, wrap, bad, normPhone, sign, startPayment, baseUrl });
-require('./azima')(app, { auth, wrap, bad, normPhone, sign, startPayment, baseUrl });
+const azima = require('./azima')(app, { wrap, bad, normPhone, baseUrl });
 
 // ───────── static web app (PWA) ─────────
 const WEB = path.join(__dirname, '..', '..', 'web', 'dist');
