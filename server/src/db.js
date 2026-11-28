@@ -1,0 +1,129 @@
+// قاعدة البيانات — SQLite مدمجة في Node (بدون مكتبات أصلية)
+const { DatabaseSync } = require('node:sqlite');
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
+fs.mkdirSync(DATA_DIR, { recursive: true });
+const db = new DatabaseSync(path.join(DATA_DIR, 'wasl.db'));
+db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY,
+  phone TEXT UNIQUE NOT NULL,
+  name TEXT NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('admin','provider','collector','subscriber')),
+  password_hash TEXT,
+  provider_id INTEGER,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS providers (
+  id INTEGER PRIMARY KEY,
+  owner_id INTEGER NOT NULL REFERENCES users(id),
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('generator','internet','school_line','water','gym','other')),
+  governorate TEXT NOT NULL,
+  area TEXT,
+  unit_label TEXT NOT NULL DEFAULT 'أمبير',
+  unit_price INTEGER NOT NULL DEFAULT 0,
+  plan TEXT NOT NULL DEFAULT 'trial',
+  plan_until TEXT,
+  zaincash_msisdn TEXT,
+  fib_enabled INTEGER DEFAULT 0,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS subscribers (
+  id INTEGER PRIMARY KEY,
+  provider_id INTEGER NOT NULL REFERENCES providers(id) ON DELETE CASCADE,
+  user_id INTEGER REFERENCES users(id),
+  name TEXT NOT NULL,
+  phone TEXT,
+  address TEXT,
+  units REAL NOT NULL DEFAULT 1,
+  custom_price INTEGER,
+  line TEXT DEFAULT 'عادي',
+  active INTEGER DEFAULT 1,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS invoices (
+  id INTEGER PRIMARY KEY,
+  provider_id INTEGER NOT NULL REFERENCES providers(id) ON DELETE CASCADE,
+  subscriber_id INTEGER NOT NULL REFERENCES subscribers(id) ON DELETE CASCADE,
+  period TEXT NOT NULL,
+  amount INTEGER NOT NULL,
+  paid INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'unpaid' CHECK (status IN ('unpaid','partial','paid')),
+  code TEXT UNIQUE NOT NULL,
+  created_at TEXT DEFAULT (datetime('now')),
+  UNIQUE(subscriber_id, period)
+);
+CREATE TABLE IF NOT EXISTS payments (
+  id INTEGER PRIMARY KEY,
+  invoice_id INTEGER REFERENCES invoices(id) ON DELETE CASCADE,
+  provider_id INTEGER NOT NULL,
+  purpose TEXT NOT NULL DEFAULT 'invoice' CHECK (purpose IN ('invoice','plan')),
+  meta TEXT,
+  amount INTEGER NOT NULL,
+  fee INTEGER NOT NULL DEFAULT 0,
+  method TEXT NOT NULL CHECK (method IN ('cash','zaincash','fib','qi','mock')),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','success','failed')),
+  external_id TEXT,
+  collector_id INTEGER,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS expenses (
+  id INTEGER PRIMARY KEY,
+  provider_id INTEGER NOT NULL REFERENCES providers(id) ON DELETE CASCADE,
+  category TEXT NOT NULL,
+  amount INTEGER NOT NULL,
+  note TEXT,
+  date TEXT DEFAULT (date('now'))
+);
+CREATE TABLE IF NOT EXISTS announcements (
+  id INTEGER PRIMARY KEY,
+  provider_id INTEGER NOT NULL REFERENCES providers(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  body TEXT,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS reports (
+  id INTEGER PRIMARY KEY,
+  provider_id INTEGER NOT NULL REFERENCES providers(id) ON DELETE CASCADE,
+  subscriber_id INTEGER NOT NULL REFERENCES subscribers(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  note TEXT,
+  status TEXT DEFAULT 'open',
+  created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS otps (
+  phone TEXT PRIMARY KEY,
+  code TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  tries INTEGER DEFAULT 0
+);
+`);
+
+function hashPassword(pw) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(pw, salt, 32).toString('hex');
+  return `${salt}:${hash}`;
+}
+function verifyPassword(pw, stored) {
+  if (!stored) return false;
+  const [salt, hash] = stored.split(':');
+  const test = crypto.scryptSync(pw, salt, 32);
+  return crypto.timingSafeEqual(test, Buffer.from(hash, 'hex'));
+}
+function invoiceCode() {
+  // رمز قصير يُطبع على الوصل ويُستخدم للدفع
+  return 'W' + crypto.randomBytes(4).toString('hex').toUpperCase();
+}
+function tx(fn) {
+  db.exec('BEGIN');
+  try { const r = fn(); db.exec('COMMIT'); return r; }
+  catch (e) { db.exec('ROLLBACK'); throw e; }
+}
+
+module.exports = { db, hashPassword, verifyPassword, invoiceCode, tx };
