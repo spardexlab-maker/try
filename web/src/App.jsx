@@ -20,6 +20,11 @@ const ClinicPage = lazy(() => import('./pages/dawri/ClinicPage'));
 const TicketPage = lazy(() => import('./pages/dawri/TicketPage'));
 const TVScreen = lazy(() => import('./pages/dawri/TVScreen'));
 const Directory = lazy(() => import('./pages/dawri/Directory'));
+const AzimaLanding = lazy(() => import('./pages/azima/AzimaLanding'));
+const AzimaRegister = lazy(() => import('./pages/azima/AzimaRegister'));
+const AzimaDashboard = lazy(() => import('./pages/azima/AzimaDashboard'));
+const AzimaBuilder = lazy(() => import('./pages/azima/AzimaBuilder'));
+const PublicInvite = lazy(() => import('./pages/azima/PublicInvite'));
 
 function Guard({ roles, children }) {
   const s = session.get();
@@ -43,6 +48,12 @@ export default function App() {
           <Route path="/i/:code" element={<PublicInvoice />} />
           <Route path="/pay/mock/:id" element={<MockPay />} />
           <Route path="/paid/:id" element={<Paid />} />
+          <Route path="/azima" element={<AzimaLanding />} />
+          <Route path="/azima/register" element={<AzimaRegister />} />
+          <Route path="/azima/app" element={<Guard roles={['host']}><AzimaDashboard /></Guard>} />
+          <Route path="/azima/new" element={<Guard roles={['host']}><AzimaBuilder /></Guard>} />
+          <Route path="/azima/edit/:id" element={<Guard roles={['host']}><AzimaBuilder /></Guard>} />
+          <Route path="/inv/:slug" element={<PublicInvite />} />
           <Route path="/dawri" element={<DawriLanding />} />
           <Route path="/dawri/register" element={<DawriRegister />} />
           <Route path="/doctors" element={<Directory />} />

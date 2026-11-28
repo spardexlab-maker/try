@@ -69,7 +69,8 @@ function demo() {
     });
   });
   seedClinics();
-  console.log('Demo seeded ✔  provider 07811111111/123456 · collector 07822222222/123456 · subscriber 07833333333 (OTP) · doctor 07844444444/123456 · secretary 07855555555/123456');
+  seedAzima();
+  console.log('Demo seeded ✔  provider 07811111111/123456 · collector 07822222222/123456 · subscriber 07833333333 (OTP) · doctor 07844444444/123456 · secretary 07855555555/123456 · host 07877777777/123456');
 }
 
 function seedClinics() {
@@ -107,6 +108,26 @@ function seedClinics() {
     }
     if (isMain) db.prepare("INSERT INTO users(phone,name,role,password_hash,clinic_id) VALUES('9647855555555','نبأ — السكرتيرة','secretary',?,?)").run(hashPassword('123456'), cid);
   }
+}
+function seedAzima() {
+  const uid = db.prepare("INSERT INTO users(phone,name,role,password_hash) VALUES('9647877777777','أبو علي','host',?)").run(hashPassword('123456')).lastInsertRowid;
+  const pid = db.prepare("INSERT INTO az_packages(owner_id,type,title,paid) VALUES(?,'bundle','علي و زهراء',1)").run(uid).lastInsertRowid;
+  const base = { groom: 'علي', bride: 'زهراء', groom_father: 'الحاج حسين الموسوي', bride_father: 'السيد كاظم الحسيني', family: 'الموسوي' };
+  const d = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  const evs = [
+    ['demo-mashya', 'mashya', 'all', 'p1-s1-o1', 'm1', { date: d(12), time: '17:00', venue: 'بيت السيد كاظم', address: 'بغداد — الكاظمية' }, 'oud'],
+    ['demo-henna', 'henna', 'women', 'p2-s2-o0', 'h1', { date: d(19), time: '18:30', venue: 'قاعة الياسمين', address: 'بغداد — زيونة' }, 'zaffa'],
+    ['demo-wedding', 'wedding', 'men', 'p0-s6-o0', 'w1', { date: d(20), time: '19:30', venue: 'قاعة الماسة', address: 'بغداد — المنصور', note: 'جنة الأطفال منازلهم' }, 'qanun'],
+    ['demo-wedding-w', 'wedding', 'women', 'p2-s7-o1', 'w10', { date: d(20), time: '18:00', venue: 'قاعة اللؤلؤة', address: 'بغداد — المنصور' }, 'piano'],
+  ];
+  const ins = db.prepare('INSERT INTO az_events(package_id,slug,kind,audience,lang,design,header,text_id,fields,music,rsvp,views) VALUES(?,?,?,?,?,?,?,?,?,?,1,?)');
+  const names = ['أبو حيدر', 'عائلة الجبوري', 'أم مصطفى', 'سجاد كريم', 'آل الربيعي', 'حسين علي', 'خالة زينب', 'عمار ستار', 'بيت أبو كرار', 'نور الهدى'];
+  const msgs = ['ألف مبروك وبالرفاه والبنين 🤍', null, 'الله يتمم عليكم بخير', null, 'مبروك يا علي! جايين إن شاء الله', null];
+  evs.forEach(([slug, kind, aud, design, text, f, music], i) => {
+    const eid = ins.run(pid, slug, kind, aud, 'ar', design, kind === 'wedding' ? 'rum21' : 'bism', text, JSON.stringify({ ...base, ...f }), music, 120 + i * 37).lastInsertRowid;
+    const r = db.prepare('INSERT INTO az_rsvps(event_id,name,attending,count,message) VALUES(?,?,?,?,?)');
+    for (let k = 0; k < 8 + i * 3; k++) r.run(eid, names[(k + i) % names.length], k % 7 === 6 ? 0 : 1, 1 + ((k * 3 + i) % 5), msgs[k % msgs.length]);
+  });
 }
 function cid_rand(s) { return [...s].reduce((a, c) => a + c.charCodeAt(0), 0); }
 

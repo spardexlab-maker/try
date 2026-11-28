@@ -17,7 +17,8 @@ if (!process.env.JWT_SECRET && process.env.NODE_ENV === 'production') {
 }
 
 app.use(cors());
-app.use(express.json({ limit: '1mb' }));
+const jsonSmall = express.json({ limit: '1mb' });
+app.use((req, res, next) => (req.path === '/api/az/upload' ? next() : jsonSmall(req, res, next)));
 app.use(express.urlencoded({ extended: false }));
 
 // ───────── helpers ─────────
@@ -81,6 +82,9 @@ function applyPayment(paymentId) {
       const inv = one('SELECT * FROM invoices WHERE id=?', pay.invoice_id);
       const paid = Math.min(inv.amount, inv.paid + pay.amount);
       run('UPDATE invoices SET paid=?, status=? WHERE id=?', paid, paid >= inv.amount ? 'paid' : 'partial', inv.id);
+    } else if (pay.purpose === 'azima') {
+      const { packageId } = JSON.parse(pay.meta);
+      run('UPDATE az_packages SET paid=1 WHERE id=?', packageId);
     } else if (pay.purpose === 'clinic_plan') {
       const { plan, months } = JSON.parse(pay.meta);
       const c = one('SELECT * FROM clinics WHERE id=?', pay.clinic_id);
@@ -450,6 +454,7 @@ A.put('/providers/:id', wrap((req, res) => {
 app.use('/api/admin', A);
 
 require('./dawri')(app, { auth, wrap, bad, normPhone, sign, startPayment, baseUrl });
+require('./azima')(app, { auth, wrap, bad, normPhone, sign, startPayment, baseUrl });
 
 // ───────── static web app (PWA) ─────────
 const WEB = path.join(__dirname, '..', '..', 'web', 'dist');
