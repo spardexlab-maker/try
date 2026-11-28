@@ -68,7 +68,9 @@ export default function Login() {
             <button onClick={() => demo('07811111111', '123456')} className="btn-ghost !py-2 !text-xs">صاحب مولدة</button>
             <button onClick={() => demo('07822222222', '123456')} className="btn-ghost !py-2 !text-xs">جابي</button>
             <button onClick={demoSub} className="btn-ghost !py-2 !text-xs">مشترك</button>
-            <button onClick={() => demo('07700000000', 'admin123')} className="btn-ghost !py-2 !text-xs">مدير المنصة</button>
+            <button onClick={() => demo('07844444444', '123456')} className="btn-ghost !py-2 !text-xs">طبيب (دوري)</button>
+            <button onClick={() => demo('07855555555', '123456')} className="btn-ghost !py-2 !text-xs">سكرتيرة (دوري)</button>
+            <button onClick={() => demo('07700000000', 'admin123')} className="btn-ghost col-span-2 !py-2 !text-xs">مدير المنصة</button>
           </div>
         </div>
       )}

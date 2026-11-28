@@ -13,6 +13,13 @@ const Admin = lazy(() => import('./pages/Admin'));
 const PublicInvoice = lazy(() => import('./pages/PublicInvoice'));
 const MockPay = lazy(() => import('./pages/MockPay'));
 const Paid = lazy(() => import('./pages/Paid'));
+const DawriLanding = lazy(() => import('./pages/dawri/DawriLanding'));
+const DawriRegister = lazy(() => import('./pages/dawri/DawriRegister'));
+const ClinicDesk = lazy(() => import('./pages/dawri/ClinicDesk'));
+const ClinicPage = lazy(() => import('./pages/dawri/ClinicPage'));
+const TicketPage = lazy(() => import('./pages/dawri/TicketPage'));
+const TVScreen = lazy(() => import('./pages/dawri/TVScreen'));
+const Directory = lazy(() => import('./pages/dawri/Directory'));
 
 function Guard({ roles, children }) {
   const s = session.get();
@@ -36,6 +43,13 @@ export default function App() {
           <Route path="/i/:code" element={<PublicInvoice />} />
           <Route path="/pay/mock/:id" element={<MockPay />} />
           <Route path="/paid/:id" element={<Paid />} />
+          <Route path="/dawri" element={<DawriLanding />} />
+          <Route path="/dawri/register" element={<DawriRegister />} />
+          <Route path="/doctors" element={<Directory />} />
+          <Route path="/clinic/*" element={<Guard roles={['doctor', 'secretary']}><ClinicDesk /></Guard>} />
+          <Route path="/c/:slug" element={<ClinicPage />} />
+          <Route path="/c/:slug/tv" element={<TVScreen />} />
+          <Route path="/t/:token" element={<TicketPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AnimatePresence>

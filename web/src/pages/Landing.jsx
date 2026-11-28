@@ -116,6 +116,7 @@ export default function Landing() {
             <a href="#how" className="hover:text-white">شلون يشتغل</a>
             <a href="#pricing" className="hover:text-white">الأسعار</a>
             <a href="#faq" className="hover:text-white">الأسئلة</a>
+            <Link to="/dawri" className="text-sky-300 hover:text-white">دوري للعيادات ✦</Link>
           </nav>
           <div className="flex items-center gap-2">
             <Link to="/login" className="btn-ghost !px-4 !py-2 text-sm">دخول</Link>

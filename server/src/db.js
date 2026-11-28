@@ -14,16 +14,17 @@ CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY,
   phone TEXT UNIQUE NOT NULL,
   name TEXT NOT NULL,
-  role TEXT NOT NULL CHECK (role IN ('admin','provider','collector','subscriber')),
+  role TEXT NOT NULL CHECK (role IN ('admin','provider','collector','subscriber','doctor','secretary')),
   password_hash TEXT,
   provider_id INTEGER,
+  clinic_id INTEGER,
   created_at TEXT DEFAULT (datetime('now'))
 );
 CREATE TABLE IF NOT EXISTS providers (
   id INTEGER PRIMARY KEY,
   owner_id INTEGER NOT NULL REFERENCES users(id),
   name TEXT NOT NULL,
-  kind TEXT NOT NULL CHECK (kind IN ('generator','internet','school_line','water','gym','other')),
+  kind TEXT NOT NULL CHECK (kind IN ('generator','internet','school_line','water','gym','school','other')),
   governorate TEXT NOT NULL,
   area TEXT,
   unit_label TEXT NOT NULL DEFAULT 'أمبير',
@@ -62,8 +63,9 @@ CREATE TABLE IF NOT EXISTS invoices (
 CREATE TABLE IF NOT EXISTS payments (
   id INTEGER PRIMARY KEY,
   invoice_id INTEGER REFERENCES invoices(id) ON DELETE CASCADE,
-  provider_id INTEGER NOT NULL,
-  purpose TEXT NOT NULL DEFAULT 'invoice' CHECK (purpose IN ('invoice','plan')),
+  provider_id INTEGER,
+  clinic_id INTEGER,
+  purpose TEXT NOT NULL DEFAULT 'invoice' CHECK (purpose IN ('invoice','plan','clinic_plan')),
   meta TEXT,
   amount INTEGER NOT NULL,
   fee INTEGER NOT NULL DEFAULT 0,
@@ -97,6 +99,44 @@ CREATE TABLE IF NOT EXISTS reports (
   status TEXT DEFAULT 'open',
   created_at TEXT DEFAULT (datetime('now'))
 );
+-- ───── دوري: طابور العيادات ─────
+CREATE TABLE IF NOT EXISTS clinics (
+  id INTEGER PRIMARY KEY,
+  owner_id INTEGER NOT NULL REFERENCES users(id),
+  slug TEXT UNIQUE NOT NULL,
+  name TEXT NOT NULL,
+  doctor_name TEXT NOT NULL,
+  specialty TEXT NOT NULL,
+  governorate TEXT NOT NULL,
+  area TEXT,
+  address TEXT,
+  phone TEXT,
+  hours TEXT,
+  fee INTEGER DEFAULT 0,
+  avg_minutes REAL NOT NULL DEFAULT 10,
+  is_open INTEGER NOT NULL DEFAULT 0,
+  online_booking INTEGER NOT NULL DEFAULT 1,
+  max_online INTEGER NOT NULL DEFAULT 20,
+  plan TEXT NOT NULL DEFAULT 'trial',
+  plan_until TEXT,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS tickets (
+  id INTEGER PRIMARY KEY,
+  clinic_id INTEGER NOT NULL REFERENCES clinics(id) ON DELETE CASCADE,
+  day TEXT NOT NULL,
+  number INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  phone TEXT,
+  source TEXT NOT NULL DEFAULT 'desk' CHECK (source IN ('desk','online')),
+  status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting','called','done','skipped','cancelled')),
+  token TEXT UNIQUE NOT NULL,
+  created_at TEXT DEFAULT (datetime('now')),
+  called_at TEXT,
+  done_at TEXT,
+  UNIQUE(clinic_id, day, number)
+);
+CREATE INDEX IF NOT EXISTS tickets_day ON tickets(clinic_id, day, status);
 CREATE TABLE IF NOT EXISTS otps (
   phone TEXT PRIMARY KEY,
   code TEXT NOT NULL,

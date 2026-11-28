@@ -68,8 +68,47 @@ function demo() {
       db.prepare("INSERT INTO payments(provider_id,purpose,meta,amount,method,status) VALUES(?,'plan',?,?,?,'success')").run(p, JSON.stringify({ plan, months: 1 }), { basic: 25000, pro: 50000, business: 100000, trial: 0 }[plan], 'zaincash');
     });
   });
-  console.log('Demo seeded ✔  provider 07811111111/123456 · collector 07822222222/123456 · subscriber 07833333333 (OTP)');
+  seedClinics();
+  console.log('Demo seeded ✔  provider 07811111111/123456 · collector 07822222222/123456 · subscriber 07833333333 (OTP) · doctor 07844444444/123456 · secretary 07855555555/123456');
 }
+
+function seedClinics() {
+  const crypto = require('crypto');
+  const day = (off) => new Date(Date.now() + 3 * 3600e3 - off * 864e5).toISOString().slice(0, 10);
+  const sql = (d) => d.toISOString().replace('T', ' ').slice(0, 19);
+  const until = new Date(Date.now() + 25 * 864e5).toISOString();
+  const list = [
+    ['07844444444', 'د. زينب الربيعي', 'عيادة د. زينب للأطفال', 'أطفال', 'بغداد', 'المنصور — شارع 14 رمضان', 'zainab-kids', 'pro', 1],
+    ['07866666661', 'د. علي الموسوي', 'عيادة الموسوي للأسنان', 'أسنان', 'بغداد', 'الكرادة داخل', 'mousawi-dental', 'basic', 1],
+    ['07866666662', 'د. حيدر الجبوري', 'عيادة الجبوري الباطنية', 'باطنية', 'البصرة', 'العشار', 'jubouri-im', 'pro', 1],
+    ['07866666663', 'د. سارة كاظم', 'عيادة د. سارة النسائية', 'نسائية وتوليد', 'النجف', 'شارع الروان', 'sara-obgyn', 'trial', 0],
+    ['07866666664', 'د. مهند عبد الأمير', 'عيادة العيون التخصصية', 'عيون', 'كربلاء', 'حي الحسين', 'eyes-karbala', 'center', 1],
+  ];
+  const names = ['أم حسن','علي كريم','زهراء محمد','أبو منتظر','نور علي','حسين جاسم','فاطمة عباس','مرتضى سعد','رقية حيدر','أحمد صباح','مريم كاظم','يوسف علي','أم سجاد','كرار حسن','تبارك ناصر','عبدالله فلاح','آية ستار','محمد رضا'];
+  for (const [phone, dname, cname, spec, gov, area, slug, plan, open] of list) {
+    const uid = db.prepare("INSERT INTO users(phone,name,role,password_hash) VALUES(?,?,'doctor',?)").run('964' + phone.slice(1), dname, hashPassword('123456')).lastInsertRowid;
+    const cid = db.prepare(`INSERT INTO clinics(owner_id,slug,name,doctor_name,specialty,governorate,area,address,phone,hours,fee,avg_minutes,is_open,plan,plan_until)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(uid, slug, cname, dname, spec, gov, area, 'قرب الصيدلية — الطابق الأول', '964' + phone.slice(1), 'يومياً 4 العصر – 10 الليل عدا الجمعة', 25000, 8 + (cid_rand(slug) % 6), open, plan, until).lastInsertRowid;
+    db.prepare('UPDATE users SET clinic_id=? WHERE id=?').run(cid, uid);
+    const ins = db.prepare('INSERT INTO tickets(clinic_id,day,number,name,phone,source,status,token,created_at,called_at,done_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)');
+    const isMain = slug === 'zainab-kids';
+    for (let d = isMain ? 13 : 0; d >= 0; d--) {
+      const total = d === 0 ? (isMain ? 17 : 6 + (cid % 5)) : 18 + ((d * 7) % 12);
+      const start = new Date(Date.now() - d * 864e5 - 3 * 3600e3);
+      for (let n = 1; n <= total; n++) {
+        let status = 'done';
+        if (d === 0) status = n <= (isMain ? 8 : 3) ? 'done' : n === (isMain ? 9 : 4) ? 'called' : 'waiting';
+        if (d === 0 && !open) status = 'done';
+        const created = new Date(start.getTime() + n * 4 * 60e3);
+        const called = new Date(start.getTime() + n * 9 * 60e3);
+        ins.run(cid, day(d), n, names[(n + d) % names.length], '96478' + String(50000000 + n * 13 + d).slice(0, 8), n % 3 === 0 ? 'online' : 'desk', status,
+          crypto.randomBytes(9).toString('base64url'), sql(created), status === 'waiting' ? null : sql(called), status === 'done' ? sql(new Date(called.getTime() + 9 * 60e3)) : null);
+      }
+    }
+    if (isMain) db.prepare("INSERT INTO users(phone,name,role,password_hash,clinic_id) VALUES('9647855555555','نبأ — السكرتيرة','secretary',?,?)").run(hashPassword('123456'), cid);
+  }
+}
+function cid_rand(s) { return [...s].reduce((a, c) => a + c.charCodeAt(0), 0); }
 
 if (require.main === module) demo();
 module.exports = { ensureAdmin, demo };

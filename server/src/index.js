@@ -7,7 +7,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { db, hashPassword, verifyPassword, invoiceCode, tx } = require('./db');
 const { gateways, available, platformFee } = require('./payments');
-const { PLANS, KINDS, GOVERNORATES } = require('./constants');
+const { PLANS, KINDS, GOVERNORATES, CLINIC_PLANS } = require('./constants');
 
 const app = express();
 const PORT = process.env.PORT || 8080;
@@ -32,7 +32,8 @@ const normPhone = (p = '') => {
   if (d.startsWith('0')) d = d.slice(1);
   return d.length === 10 && d.startsWith('7') ? '964' + d : null;
 };
-const sign = (u) => jwt.sign({ id: u.id, role: u.role, provider_id: u.provider_id }, JWT_SECRET, { expiresIn: '30d' });
+const sign = (u) => jwt.sign({ id: u.id, role: u.role, provider_id: u.provider_id, clinic_id: u.clinic_id }, JWT_SECRET, { expiresIn: '30d' });
+const baseUrl = (req) => process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`;
 const wrap = (fn) => (req, res) => {
   try {
     const r = fn(req, res);
@@ -80,6 +81,12 @@ function applyPayment(paymentId) {
       const inv = one('SELECT * FROM invoices WHERE id=?', pay.invoice_id);
       const paid = Math.min(inv.amount, inv.paid + pay.amount);
       run('UPDATE invoices SET paid=?, status=? WHERE id=?', paid, paid >= inv.amount ? 'paid' : 'partial', inv.id);
+    } else if (pay.purpose === 'clinic_plan') {
+      const { plan, months } = JSON.parse(pay.meta);
+      const c = one('SELECT * FROM clinics WHERE id=?', pay.clinic_id);
+      const base = c.plan_until && new Date(c.plan_until) > new Date() && c.plan === plan ? new Date(c.plan_until) : new Date();
+      base.setMonth(base.getMonth() + months);
+      run('UPDATE clinics SET plan=?, plan_until=? WHERE id=?', plan, base.toISOString(), c.id);
     } else if (pay.purpose === 'plan') {
       const { plan, months } = JSON.parse(pay.meta);
       const p = one('SELECT * FROM providers WHERE id=?', pay.provider_id);
@@ -248,7 +255,7 @@ P.post('/invoices/:id/cash', wrap((req, res) => {
 // تذكيرات واتساب — روابط wa.me جاهزة (بدون أي API مدفوع)
 P.get('/reminders', wrap((req, res) => {
   const p = providerOf(req);
-  const base = process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`;
+  const base = baseUrl(req);
   const rows = all(`SELECT i.*, s.name, s.phone FROM invoices i JOIN subscribers s ON s.id=i.subscriber_id
     WHERE i.provider_id=? AND i.status!='paid' AND s.phone IS NOT NULL`, p.id);
   res.json(rows.map((r) => {
@@ -317,12 +324,12 @@ P.post('/plan/checkout', ownerOnly, wrap(async (req, res) => {
 app.use('/api/p', P);
 
 // ───────── payments core ─────────
-async function startPayment({ purpose, providerId, invoiceId = null, amount, method, meta, description }) {
+async function startPayment({ purpose, providerId = null, clinicId = null, invoiceId = null, amount, method, meta, description }) {
   const g = gateways[method];
   if (!g || !g.enabled()) throw bad('طريقة الدفع غير متاحة حالياً');
   const fee = purpose === 'invoice' ? platformFee(amount) : 0;
-  const pid = run('INSERT INTO payments(invoice_id,provider_id,purpose,meta,amount,fee,method) VALUES(?,?,?,?,?,?,?)',
-    invoiceId, providerId, purpose, meta ? JSON.stringify(meta) : null, amount, fee, method).lastInsertRowid;
+  const pid = run('INSERT INTO payments(invoice_id,provider_id,clinic_id,purpose,meta,amount,fee,method) VALUES(?,?,?,?,?,?,?,?)',
+    invoiceId, providerId, clinicId, purpose, meta ? JSON.stringify(meta) : null, amount, fee, method).lastInsertRowid;
   try {
     // المشترك يدفع المبلغ + عمولة صغيرة (شفافة)، والمزود يستلم المبلغ كاملاً
     const r = await g.create({ amount: amount + fee, orderId: pid, description });
@@ -422,7 +429,16 @@ A.get('/overview', wrap((req, res) => {
   const totalSubs = one('SELECT COUNT(*) c FROM subscribers').c;
   const byKind = all('SELECT kind, COUNT(*) c FROM providers GROUP BY kind');
   const byGov = all('SELECT governorate, COUNT(*) c FROM providers GROUP BY governorate ORDER BY c DESC LIMIT 8');
-  res.json({ providers, mrr, planRev, feeRev, volume, totalSubs, byKind, byGov, goal: 5_000_000, gateways: available() });
+  const clinics = all(`SELECT c.*, u.name owner_name, u.phone owner_phone, (SELECT COUNT(*) FROM tickets t WHERE t.clinic_id=c.id) patients FROM clinics c JOIN users u ON u.id=c.owner_id ORDER BY c.id DESC`);
+  const clinicMrr = clinics.filter((c) => CLINIC_PLANS[c.plan]?.price && new Date(c.plan_until) > new Date()).reduce((s, c) => s + CLINIC_PLANS[c.plan].price, 0);
+  const clinicPlanRev = one("SELECT COALESCE(SUM(amount),0) s FROM payments WHERE purpose='clinic_plan' AND status='success' AND substr(created_at,1,7)=?", month).s;
+  res.json({ providers, clinics, mrr, clinicMrr, planRev: planRev + clinicPlanRev, feeRev, volume, totalSubs, byKind, byGov, goal: 5_000_000, gateways: available() });
+}));
+A.put('/clinics/:id', wrap((req, res) => {
+  const { plan, days } = req.body;
+  if (!CLINIC_PLANS[plan]) throw bad('خطة غير صالحة');
+  run('UPDATE clinics SET plan=?, plan_until=? WHERE id=?', plan, new Date(Date.now() + (Number(days) || 30) * 864e5).toISOString(), req.params.id);
+  res.json({ ok: true });
 }));
 A.put('/providers/:id', wrap((req, res) => {
   const { plan, days } = req.body;
@@ -432,6 +448,8 @@ A.put('/providers/:id', wrap((req, res) => {
   res.json({ ok: true });
 }));
 app.use('/api/admin', A);
+
+require('./dawri')(app, { auth, wrap, bad, normPhone, sign, startPayment, baseUrl });
 
 // ───────── static web app (PWA) ─────────
 const WEB = path.join(__dirname, '..', '..', 'web', 'dist');
