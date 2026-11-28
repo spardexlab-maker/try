@@ -8,25 +8,50 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#08080c",
-    "splash": { "image": "./assets/splash.png", "resizeMode": "contain", "backgroundColor": "#08080c" },
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#08080c"
+    },
     "ios": {
       "bundleIdentifier": "iq.azima.app",
       "supportsTablet": true,
-      "infoPlist": { "NSPhotoLibraryUsageDescription": "حتى تضيف صورة العرسان أو شعارك للدعوة" }
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "حتى تضيف صورة العرسان أو شعارك للدعوة"
+      }
     },
     "android": {
       "package": "iq.azima.app",
-      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundColor": "#08080c" }
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#08080c"
+      }
     },
-    "web": { "bundler": "metro", "output": "single", "favicon": "./assets/favicon.png" },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png"
+    },
     "plugins": [
       "expo-router",
       "expo-font",
       "expo-secure-store",
       "expo-web-browser",
-      ["expo-notifications", { "color": "#d4af37" }],
-      ["expo-image-picker", { "photosPermission": "حتى تضيف صورة العرسان أو شعارك للدعوة" }]
+      [
+        "expo-notifications",
+        {
+          "color": "#d4af37"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "حتى تضيف صورة العرسان أو شعارك للدعوة"
+        }
+      ]
     ],
-    "extra": { "apiUrl": "http://localhost:8080" }
+    "extra": {
+      "apiUrl": "demo"
+    }
   }
 }

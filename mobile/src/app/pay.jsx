@@ -27,7 +27,7 @@ export default function Pay() {
     setBusy(method);
     try {
       const r = await api(`/az/packages/${id}/checkout`, { method: 'POST', body: { method } });
-      await WebBrowser.openBrowserAsync(r.redirectUrl, { toolbarColor: '#08080c', controlsColor: C.gold });
+      if (!r.demo) await WebBrowser.openBrowserAsync(r.redirectUrl, { toolbarColor: '#08080c', controlsColor: C.gold });
       // بعد ما يرجع من المتصفح نتأكد من حالة الدفع
       for (let i = 0; i < 8; i++) {
         const st = await api(`/az/pay/${r.paymentId}`);

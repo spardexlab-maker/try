@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react';
 import { Animated, Easing, View, StyleSheet, Platform, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Screen, T, GoldButton, GhostButton, Rise } from '../ui/kit';
+import { Screen, T, GoldButton, GhostButton, Rise, Press } from '../ui/kit';
+import { setApiBase, setSession, api } from '../lib/api';
 import { C, F, goldGrad } from '../ui/theme';
 import InviteCard from '../ui/InviteCard';
 
@@ -59,6 +60,9 @@ export default function Welcome() {
       <Rise delay={1800} style={{ gap: 12, paddingBottom: 34 }}>
         <GoldButton title="سوّي دعوتك" onPress={() => router.push('/register')} />
         <GhostButton title="عندي حساب" onPress={() => router.push('/login')} />
+        <Press onPress={async () => { await setApiBase('demo'); await setSession(await api('/az/auth/login', { method: 'POST', body: {} })); router.replace('/home'); }} style={{ alignSelf: 'center', paddingVertical: 6 }}>
+          <T v="small" center style={{ color: C.gold2 }}>✨ جرّب التطبيق الآن بدون حساب</T>
+        </Press>
       </Rise>
     </Screen>
   );
