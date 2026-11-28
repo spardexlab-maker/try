@@ -25,6 +25,9 @@ const AzimaRegister = lazy(() => import('./pages/azima/AzimaRegister'));
 const AzimaDashboard = lazy(() => import('./pages/azima/AzimaDashboard'));
 const AzimaBuilder = lazy(() => import('./pages/azima/AzimaBuilder'));
 const PublicInvite = lazy(() => import('./pages/azima/PublicInvite'));
+const AzimaLogin = lazy(() => import('./pages/azima/AzimaLogin'));
+const AzimaPay = lazy(() => import('./pages/azima/AzimaPay'));
+const AzimaPreview = lazy(() => import('./pages/azima/AzimaPreview'));
 
 function Guard({ roles, children }) {
   const s = session.get();
@@ -50,6 +53,9 @@ export default function App() {
           <Route path="/paid/:id" element={<Paid />} />
           <Route path="/azima" element={<AzimaLanding />} />
           <Route path="/azima/register" element={<AzimaRegister />} />
+          <Route path="/azima/login" element={<AzimaLogin />} />
+          <Route path="/azima/pay/:id" element={<AzimaPay />} />
+          <Route path="/azima/preview" element={<AzimaPreview />} />
           <Route path="/azima/app" element={<Guard roles={['host']}><AzimaDashboard /></Guard>} />
           <Route path="/azima/new" element={<Guard roles={['host']}><AzimaBuilder /></Guard>} />
           <Route path="/azima/edit/:id" element={<Guard roles={['host']}><AzimaBuilder /></Guard>} />

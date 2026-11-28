@@ -33,7 +33,7 @@ export default function AzimaDashboard() {
         <div className="flex items-center gap-2"><Logo withText={false} /><span className="font-display text-xl font-bold">عزيمة</span></div>
         <div className="flex items-center gap-2">
           <Link to="/azima/new" className="btn-volt !py-2 text-sm"><Plus size={16} /> دعوة جديدة</Link>
-          <button onClick={() => { session.clear(); nav('/azima'); }} className="grid h-10 w-10 place-items-center rounded-2xl bg-white/5" aria-label="خروج"><LogOut size={16} /></button>
+          <button onClick={() => { session.clear(); nav('/azima/login'); }} className="grid h-10 w-10 place-items-center rounded-2xl bg-white/5" aria-label="خروج"><LogOut size={16} /></button>
         </div>
       </header>
       <h1 className="mt-2 font-display text-3xl font-bold">هلا {user?.name} 💌</h1>

@@ -35,7 +35,7 @@ export default function AzimaLanding() {
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
           <span className="font-display text-3xl font-bold" style={{ fontFamily: '"Aref Ruqaa", serif', color: '#e8c766' }}>عزيمة</span>
           <div className="flex gap-2">
-            <Link to="/login" className="btn-ghost !px-4 !py-2 text-sm">دخول</Link>
+            <Link to="/azima/login" className="btn-ghost !px-4 !py-2 text-sm">دخول</Link>
             <Link to="/azima/register" className="btn-volt !px-4 !py-2 text-sm">سوّي دعوتك</Link>
           </div>
         </div>

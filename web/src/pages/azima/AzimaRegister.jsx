@@ -11,7 +11,7 @@ export default function AzimaRegister() {
   const toast = useToast();
   const submit = async (e) => {
     e.preventDefault(); setBusy(true);
-    try { const r = await api('/auth/register-host', { method: 'POST', body: f }); session.set(r); toast('أهلاً بيك بعزيمة 💌'); nav('/azima/new'); }
+    try { const r = await api('/az/auth/register', { method: 'POST', body: f }); session.set(r); toast('أهلاً بيك بعزيمة 💌'); nav('/azima/new'); }
     catch (err) { toast(err.message, 'err'); } finally { setBusy(false); }
   };
   return (
@@ -21,7 +21,7 @@ export default function AzimaRegister() {
         <Field label="رقم الهاتف"><input className="input num" dir="ltr" inputMode="tel" required placeholder="07XX XXX XXXX" value={f.phone || ''} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
         <Field label="كلمة المرور"><input className="input" type="password" minLength={6} required value={f.password || ''} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
         <button className="btn-volt w-full" disabled={busy}>{busy ? <Spinner /> : 'ابدأ'}</button>
-        <p className="text-center text-sm text-slate-400">عندك حساب؟ <Link to="/login" className="text-volt-300">دخول</Link></p>
+        <p className="text-center text-sm text-slate-400">عندك حساب؟ <Link to="/azima/login" className="text-volt-300">دخول</Link></p>
       </form>
     </AuthShell>
   );

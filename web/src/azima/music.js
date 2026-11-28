@@ -86,7 +86,7 @@ const PATTERNS = {
 // يرجع كائن تحكم { stop }
 export function playMusic(music) {
   if (!music) return { stop() {} };
-  if (music.startsWith('/uploads/')) {
+  if (music.startsWith('/uploads/') || /^https?:\/\//.test(music)) {
     const a = new Audio(music); a.loop = true; a.volume = 0.6;
     a.play().catch(() => {});
     return { stop() { a.pause(); } };
