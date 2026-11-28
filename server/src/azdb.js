@@ -32,6 +32,12 @@ CREATE TABLE IF NOT EXISTS az_rsvps (
   message TEXT, device TEXT, created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE INDEX IF NOT EXISTS az_rsvps_event ON az_rsvps(event_id);
+CREATE TABLE IF NOT EXISTS az_guests (
+  id INTEGER PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES az_events(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, phone TEXT, token TEXT UNIQUE NOT NULL, seats INTEGER NOT NULL DEFAULT 1,
+  opened_at TEXT, rsvp_id INTEGER, created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS az_guests_event ON az_guests(event_id);
 CREATE TABLE IF NOT EXISTS az_payments (
   id INTEGER PRIMARY KEY, package_id INTEGER NOT NULL REFERENCES az_packages(id) ON DELETE CASCADE,
   amount INTEGER NOT NULL, method TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', external_id TEXT,

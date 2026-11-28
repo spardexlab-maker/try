@@ -94,7 +94,7 @@ function Countdown({ date, time, t, p }) {
 function Rsvp({ inv, t, p, onSubmit }) {
   const key = `az-rsvp-${inv.slug}`;
   const [saved, setSaved] = useState(() => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } });
-  const [f, setF] = useState(saved || { name: '', count: 1, attending: true, message: '' });
+  const [f, setF] = useState(saved || { name: inv.guest?.name || '', count: inv.guest?.seats || 1, attending: true, message: '' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [done, setDone] = useState(false);
@@ -199,6 +199,12 @@ export default function InvitationCard({ inv, mode = 'full', onRsvp, opened: ope
       style={{ background: p.card, color: p.text, fontFamily: font, maxWidth: mode === 'mini' ? undefined : 440 }}>
       <Ornament si={design.si} palette={p} animate={animate && opened} />
       <div className={`relative z-10 text-center ${mode === 'mini' ? 'px-5 pb-6 pt-10' : 'px-8 pb-10 pt-16 sm:px-10'} ${design.si === 5 ? (mode === 'mini' ? '!px-9' : 'sm:px-16 px-14') : ''} ${design.si === 6 && mode !== 'mini' ? '!pt-24' : ''} ${design.si === 1 ? (mode === 'mini' ? '!pt-16 !px-7' : '!pt-28 !px-12') : ''}`}>
+        {inv.guest && (
+          <motion.div {...stagger(0)} className="mx-auto mb-4 w-fit rounded-2xl px-5 py-2" style={{ background: p.accent + '1c', border: `1px solid ${p.accent}55` }}>
+            <p className="text-lg font-bold" style={{ color: p.accent }}>{({ ar: 'أهلاً وسهلاً', en: 'Dear', ku: 'بەخێربێیت' })[lang]} {inv.guest.name} 🤍</p>
+            <p className="text-xs" style={{ color: p.muted }}>{({ ar: inv.guest.seats > 1 ? `الدعوة لكم ${inv.guest.seats} أشخاص` : 'هذي الدعوة خاصة بيك', en: inv.guest.seats > 1 ? `Reserved for ${inv.guest.seats} guests` : 'This invitation is just for you', ku: 'ئەم بانگهێشتە تایبەتە بە تۆ' })[lang]}</p>
+          </motion.div>
+        )}
         {inv.audience !== 'all' && <motion.p {...stagger(0)} className="mb-2 inline-block rounded-full px-3 py-0.5 text-xs" style={{ background: p.accent + '22', color: p.accent }}>{inv.audience === 'men' ? t.men : t.women}</motion.p>}
         {inv.header && <motion.p {...stagger(0)} className="mb-3 text-sm leading-7" style={{ color: p.muted, fontFamily: '"Amiri", serif' }}>{headerText(lang, inv.header)}</motion.p>}
         <motion.p {...stagger(1)} className="text-xs tracking-[0.3em]" style={{ color: p.muted }}>{KINDS[inv.kind]?.icon} {KINDS[inv.kind]?.[lang]}</motion.p>

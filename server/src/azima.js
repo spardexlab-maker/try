@@ -115,13 +115,22 @@ module.exports = function mountAzima(app, { wrap, bad, normPhone, baseUrl }) {
     const e = await publicEvent(req.params.slug);
     const locked = !e.paid && usesPremium(e);
     if (!req.query.preview) await db.run('UPDATE az_events SET views=views+1 WHERE id=?', e.id);
+    // ضيف برابط شخصي: نرحّب باسمه ونسجّل إنه فتح الدعوة
+    let guest = null;
+    if (req.query.g) {
+      const g = await db.one('SELECT id,name,seats,opened_at FROM az_guests WHERE token=? AND event_id=?', String(req.query.g), e.id);
+      if (g) {
+        guest = { name: g.name, seats: g.seats };
+        if (!g.opened_at && !req.query.preview) await db.run('UPDATE az_guests SET opened_at=? WHERE id=?', new Date().toISOString(), g.id);
+      }
+    }
     const c = (await db.one('SELECT COUNT(*) AS c FROM az_rsvps WHERE event_id=?', e.id)).c;
     const siblings = (await db.all("SELECT slug, kind, fields FROM az_events WHERE package_id=? AND id<>? AND audience IN (?, 'all')", e.package_id, e.id, e.audience))
       .map((s) => ({ slug: s.slug, kind: s.kind, date: JSON.parse(s.fields).date || null }));
     res.json({
       slug: e.slug, kind: e.kind, audience: e.audience, lang: e.lang, design: e.design, header: e.header, text_id: e.text_id, custom_text: e.custom_text,
       fields: JSON.parse(e.fields), photo_url: e.paid ? e.photo_url : null, music: e.paid ? e.music : null, rsvp: !!e.rsvp,
-      premium: !!e.paid, locked, rsvpFull: !e.paid && c >= FREE_RSVP_LIMIT, siblings,
+      premium: !!e.paid, locked, rsvpFull: !e.paid && c >= FREE_RSVP_LIMIT, siblings, guest,
     });
   }));
   app.post('/api/az/i/:slug/rsvp', wrap(async (req, res) => {
@@ -135,12 +144,15 @@ module.exports = function mountAzima(app, { wrap, bad, normPhone, baseUrl }) {
     const device = String(req.body.device || '').slice(0, 60) || null;
     const phone = req.body.phone ? normPhone(req.body.phone) : null;
     const message = String(req.body.message || '').trim().slice(0, 300) || null;
-    const prev = device && (await db.one('SELECT id FROM az_rsvps WHERE event_id=? AND device=?', e.id, device));
-    if (prev) await db.run('UPDATE az_rsvps SET name=?, phone=?, attending=?, count=?, message=? WHERE id=?', name, phone, attending, count, message, prev.id);
+    const guest = req.body.g ? await db.one('SELECT * FROM az_guests WHERE token=? AND event_id=?', String(req.body.g), e.id) : null;
+    const prev = (guest?.rsvp_id && (await db.one('SELECT id FROM az_rsvps WHERE id=?', guest.rsvp_id))) || (device && (await db.one('SELECT id FROM az_rsvps WHERE event_id=? AND device=?', e.id, device)));
+    let rsvpId;
+    if (prev) { rsvpId = prev.id; await db.run('UPDATE az_rsvps SET name=?, phone=?, attending=?, count=?, message=? WHERE id=?', name, phone, attending, count, message, prev.id); }
     else {
       if (!e.paid && (await db.one('SELECT COUNT(*) AS c FROM az_rsvps WHERE event_id=?', e.id)).c >= FREE_RSVP_LIMIT) throw bad('وصلت الدعوة حد تأكيدات النسخة المجانية — بلّغ صاحب الدعوة', 402);
-      await db.run('INSERT INTO az_rsvps(event_id,name,phone,attending,count,message,device) VALUES(?,?,?,?,?,?,?)', e.id, name, phone, attending, count, message, device);
+      rsvpId = (await db.run('INSERT INTO az_rsvps(event_id,name,phone,attending,count,message,device) VALUES(?,?,?,?,?,?,?)', e.id, name, phone, attending, count, message, device)).id;
     }
+    if (guest && guest.rsvp_id !== rsvpId) await db.run('UPDATE az_guests SET rsvp_id=?, opened_at=COALESCE(opened_at, ?) WHERE id=?', rsvpId, new Date().toISOString(), guest.id);
     const total = (await db.one('SELECT COALESCE(SUM(CASE WHEN attending=1 THEN count ELSE 0 END),0) AS g FROM az_rsvps WHERE event_id=?', e.id)).g;
     notifyOwner(e.owner_id, attending ? `${name} أكّد الحضور 🤍` : `${name} اعتذر`, attending ? `${count} أشخاص · المجموع ${total} ضيف${message ? `\n💬 ${message}` : ''}` : (message || ''), { eventId: e.id });
     res.json({ ok: true });
@@ -174,7 +186,9 @@ module.exports = function mountAzima(app, { wrap, bad, normPhone, baseUrl }) {
       const events = await db.all(`SELECT e.*,
         (SELECT COALESCE(SUM(CASE WHEN attending=1 THEN count ELSE 0 END),0) FROM az_rsvps r WHERE r.event_id=e.id) AS guests,
         (SELECT COUNT(*) FROM az_rsvps r WHERE r.event_id=e.id) AS responses,
-        (SELECT COUNT(*) FROM az_rsvps r WHERE r.event_id=e.id AND attending=0) AS declined
+        (SELECT COUNT(*) FROM az_rsvps r WHERE r.event_id=e.id AND attending=0) AS declined,
+        (SELECT COUNT(*) FROM az_guests g WHERE g.event_id=e.id) AS invited,
+        (SELECT COUNT(*) FROM az_guests g WHERE g.event_id=e.id AND g.opened_at IS NOT NULL) AS opened
         FROM az_events e WHERE package_id=? ORDER BY id`, p.id);
       out.push({ ...p, price: PRICES[p.type].price, events: events.map((e) => ({ ...e, rsvp: !!e.rsvp, fields: JSON.parse(e.fields), needsPayment: !p.paid && usesPremium(e) })) });
     }
@@ -214,6 +228,36 @@ module.exports = function mountAzima(app, { wrap, bad, normPhone, baseUrl }) {
   }));
   H.delete('/events/:id', wrap(async (req, res) => { const e = await ownEvent(req, req.params.id); await db.run('DELETE FROM az_events WHERE id=?', e.id); res.json({ ok: true }); }));
   H.delete('/packages/:id', wrap(async (req, res) => { const p = await ownPackage(req, req.params.id); await db.run('DELETE FROM az_packages WHERE id=?', p.id); res.json({ ok: true }); }));
+
+  // ───── قائمة المدعوين (رابط شخصي لكل ضيف) ─────
+  const FREE_GUESTS = 20, MAX_GUESTS = 1500;
+  H.get('/events/:id/guests', wrap(async (req, res) => {
+    const e = await ownEvent(req, req.params.id);
+    const rows = await db.all(`SELECT g.id, g.name, g.phone, g.token, g.seats, g.opened_at, r.attending, r.count, r.message
+      FROM az_guests g LEFT JOIN az_rsvps r ON r.id=g.rsvp_id WHERE g.event_id=? ORDER BY g.id DESC`, e.id);
+    res.json(rows.map((g) => ({ ...g, status: g.attending === 1 ? 'yes' : g.attending === 0 ? 'no' : g.opened_at ? 'opened' : 'sent' })));
+  }));
+  H.post('/events/:id/guests', wrap(async (req, res) => {
+    const e = await ownEvent(req, req.params.id);
+    const list = (Array.isArray(req.body.guests) ? req.body.guests : []).map((g) => ({
+      name: String(g.name || '').trim().slice(0, 60), phone: g.phone ? normPhone(g.phone) : null, seats: Math.max(1, Math.min(20, Number(g.seats) || 1)),
+    })).filter((g) => g.name);
+    if (!list.length) throw bad('اكتب اسم واحد على الأقل');
+    const have = (await db.one('SELECT COUNT(*) AS c FROM az_guests WHERE event_id=?', e.id)).c;
+    const cap = e.paid ? MAX_GUESTS : FREE_GUESTS;
+    if (have + list.length > cap) throw bad(e.paid ? `الحد ${MAX_GUESTS} مدعو للدعوة الوحدة` : `النسخة المجانية لحد ${FREE_GUESTS} مدعو — فعّل الدعوة للقائمة الكاملة`, 402);
+    await db.tx(async (t) => {
+      for (const g of list) await t.run('INSERT INTO az_guests(event_id,name,phone,seats,token) VALUES(?,?,?,?,?)', e.id, g.name, g.phone, g.seats, crypto.randomBytes(5).toString('base64url'));
+    });
+    res.json({ added: list.length });
+  }));
+  H.delete('/guests/:gid', wrap(async (req, res) => {
+    const g = await db.one('SELECT * FROM az_guests WHERE id=?', req.params.gid);
+    if (!g) throw bad('غير موجود', 404);
+    await ownEvent(req, g.event_id);
+    await db.run('DELETE FROM az_guests WHERE id=?', g.id);
+    res.json({ ok: true });
+  }));
 
   H.get('/events/:id/rsvps', wrap(async (req, res) => {
     const e = await ownEvent(req, req.params.id);

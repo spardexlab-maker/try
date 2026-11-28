@@ -26,7 +26,8 @@ export default function EventScreen() {
       setRsvps(await api(`/az/events/${id}/rsvps`));
     } catch (e) { toast(e.message, 'err'); }
   }, [id]);
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+  // تحديث مباشر كل 15 ثانية والشاشة مفتوحة
+  useFocusEffect(useCallback(() => { load(); const t = setInterval(load, 15000); return () => clearInterval(t); }, [load]));
 
   if (!data) return <Screen><ActivityIndicator color={C.gold} style={{ marginTop: 120 }} /></Screen>;
   const { e, p } = data;
@@ -101,6 +102,18 @@ export default function EventScreen() {
           <Action icon="share-2" label="مشاركة" onPress={() => Share.share({ message: msg })} />
           <Action icon="link" label="نسخ" onPress={copy} />
           <Action icon="edit-3" label="تعديل" onPress={() => router.push({ pathname: '/create', params: { edit: e.id } })} />
+        </Rise>
+        <Rise delay={200} style={{ paddingHorizontal: 20, marginTop: 18 }}>
+          <Press onPress={() => router.push({ pathname: '/guests/[id]', params: { id: e.id, slug: e.slug, kind: e.kind, title: e.fields.groom ? `${e.fields.groom}${e.fields.bride ? ' و ' + e.fields.bride : ''}` : (e.fields.business || e.fields.name || '') } })}>
+            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              <View style={{ width: 50, height: 50, borderRadius: 18, backgroundColor: C.goldSoft, alignItems: 'center', justifyContent: 'center' }}><Feather name="users" size={22} color={C.gold} /></View>
+              <View style={{ flex: 1 }}>
+                <T v="h3">قائمة المدعوين</T>
+                <T v="small">{e.invited ? `${e.invited} مدعو · ${e.opened} فتحوا الدعوة` : 'رابط شخصي لكل ضيف يرحّب باسمه — وتعرف منو فتح'}</T>
+              </View>
+              <Feather name="chevron-left" size={20} color={C.gold} />
+            </Card>
+          </Press>
         </Rise>
         <Rise delay={220} style={{ paddingHorizontal: 20 }}>
           <Press onPress={dup} style={s.dup}><Feather name="copy" size={15} color={C.muted} /><T v="small">{e.audience === 'men' ? 'سوّي نسخة للنساء' : e.audience === 'women' ? 'سوّي نسخة للرجال' : 'سوّي نسخة منفصلة للنساء'}</T></Press>
