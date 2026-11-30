@@ -7,7 +7,7 @@ const fs = require('fs');
 
 const SQLITE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS az_users (
-  id INTEGER PRIMARY KEY, phone TEXT UNIQUE NOT NULL, name TEXT NOT NULL, password_hash TEXT NOT NULL,
+  id INTEGER PRIMARY KEY, phone TEXT UNIQUE NOT NULL, name TEXT NOT NULL, password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'host',
   created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE TABLE IF NOT EXISTS az_push_tokens (
@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS az_guests (
   opened_at TEXT, rsvp_id INTEGER, created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE INDEX IF NOT EXISTS az_guests_event ON az_guests(event_id);
+CREATE TABLE IF NOT EXISTS az_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS az_payments (
   id INTEGER PRIMARY KEY, package_id INTEGER NOT NULL REFERENCES az_packages(id) ON DELETE CASCADE,
   amount INTEGER NOT NULL, method TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', external_id TEXT,
@@ -52,6 +53,9 @@ function makeSqlite() {
   const db = new DatabaseSync(path.join(dir, 'azima.db'));
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
   db.exec(SQLITE_SCHEMA);
+  // ترقيات المخطط لقواعد قديمة
+  try { db.exec("ALTER TABLE az_users ADD COLUMN role TEXT NOT NULL DEFAULT 'host'"); } catch {}
+  try { db.exec('ALTER TABLE az_payments ADD COLUMN note TEXT'); } catch {}
   let depth = 0;
   return {
     kind: 'sqlite',
@@ -78,7 +82,8 @@ function makePg(url) {
     async one(sql, ...a) { return (await q.query(conv(sql), a)).rows[0] || null; },
     async all(sql, ...a) { return (await q.query(conv(sql), a)).rows; },
     async run(sql, ...a) {
-      const isInsert = /^\s*insert/i.test(sql) && !/returning/i.test(sql);
+      // جداول بدون عمود id ما نطلب منها RETURNING
+      const isInsert = /^\s*insert/i.test(sql) && !/returning/i.test(sql) && !/into\s+(az_settings|az_push_tokens)\b/i.test(sql);
       const r = await q.query(conv(sql) + (isInsert ? ' RETURNING id' : ''), a);
       return { id: r.rows?.[0]?.id ?? null, changes: r.rowCount };
     },

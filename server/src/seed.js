@@ -111,6 +111,7 @@ function seedClinics() {
 async function seedAzima() {
   const az = require('./azdb');
   if (await az.one("SELECT id FROM az_users WHERE phone='9647877777777'")) return;
+  await az.run("INSERT INTO az_users(phone,name,password_hash,role) VALUES('9647700000000','مدير عزيمة',?,'admin')", hashPassword(process.env.ADMIN_PASSWORD || 'admin123'));
   const { id: uid } = await az.run("INSERT INTO az_users(phone,name,password_hash) VALUES('9647877777777','أبو علي',?)", hashPassword('123456'));
   const { id: pid } = await az.run("INSERT INTO az_packages(owner_id,type,title,paid) VALUES(?,'bundle','علي و زهراء',1)", uid);
   const base = { groom: 'علي', bride: 'زهراء', groom_father: 'الحاج حسين الموسوي', bride_father: 'السيد كاظم الحسيني', family: 'الموسوي' };

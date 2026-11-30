@@ -16,6 +16,24 @@ const PRICES = {
   business: { name: 'افتتاح / شركات', price: 25000 },
 };
 const FREE_RSVP_LIMIT = 20;
+// إعدادات قابلة للتعديل من لوحة الإدارة (الأسعار والحدود) — مع ذاكرة مؤقتة 20 ثانية
+const DEFAULTS = { prices: PRICES, freeRsvpLimit: FREE_RSVP_LIMIT, freeGuests: 20, maxGuests: 1500 };
+let cache = { at: 0, v: null };
+async function cfg() {
+  if (cache.v && Date.now() - cache.at < 20000) return cache.v;
+  const rows = await db.all('SELECT key, value FROM az_settings');
+  const v = JSON.parse(JSON.stringify(DEFAULTS));
+  for (const r of rows) {
+    try {
+      const val = JSON.parse(r.value);
+      if (r.key === 'prices') for (const t of Object.keys(v.prices)) if (val[t]?.price > 0) v.prices[t] = { ...v.prices[t], ...val[t] };
+      if (['freeRsvpLimit', 'freeGuests', 'maxGuests'].includes(r.key) && Number(val) > 0) v[r.key] = Number(val);
+    } catch {}
+  }
+  cache = { at: Date.now(), v };
+  return v;
+}
+const ADMIN_PHONE = () => (process.env.AZIMA_ADMIN_PHONE || '').replace(/\D/g, '').replace(/^0/, '964');
 const KINDS = ['wedding', 'henna', 'mashya', 'engagement', 'opening', 'graduation', 'birthday', 'aqiqa', 'other'];
 const PRESET_MUSIC = ['oud', 'qanun', 'zaffa', 'piano'];
 
@@ -80,8 +98,8 @@ function cleanEvent(e) {
 
 module.exports = function mountAzima(app, { wrap, bad, normPhone, baseUrl }) {
   app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '30d' }));
-  const sign = (u) => jwt.sign({ id: u.id, role: 'host', az: 1 }, JWT_SECRET, { expiresIn: '90d' });
-  const userOut = (u) => ({ id: u.id, name: u.name, role: 'host', phone: u.phone });
+  const sign = (u) => jwt.sign({ id: u.id, role: u.role === 'admin' ? 'az_admin' : 'host', az: 1 }, JWT_SECRET, { expiresIn: '90d' });
+  const userOut = (u) => ({ id: u.id, name: u.name, role: u.role === 'admin' ? 'az_admin' : 'host', phone: u.phone });
 
   // ───── الحسابات ─────
   app.post('/api/az/auth/register', wrap(async (req, res) => {
@@ -90,7 +108,7 @@ module.exports = function mountAzima(app, { wrap, bad, normPhone, baseUrl }) {
     if (!phone) throw bad('رقم هاتف عراقي غير صالح (07XXXXXXXXX)');
     if (!name || (req.body.password || '').length < 6) throw bad('الاسم وكلمة مرور (6 أحرف على الأقل) مطلوبة');
     if (await db.one('SELECT id FROM az_users WHERE phone=?', phone)) throw bad('الرقم مسجل مسبقاً — سجّل دخول');
-    const { id } = await db.run('INSERT INTO az_users(phone,name,password_hash) VALUES(?,?,?)', phone, name, hashPassword(req.body.password));
+    const { id } = await db.run('INSERT INTO az_users(phone,name,password_hash,role) VALUES(?,?,?,?)', phone, name, hashPassword(req.body.password), phone === ADMIN_PHONE() ? 'admin' : 'host');
     const u = await db.one('SELECT * FROM az_users WHERE id=?', id);
     res.json({ token: sign(u), user: userOut(u) });
   }));
@@ -103,7 +121,7 @@ module.exports = function mountAzima(app, { wrap, bad, normPhone, baseUrl }) {
   // للتوافق مع الواجهة القديمة
   app.post('/api/auth/register-host', (req, res, next) => { req.url = '/api/az/auth/register'; next(); });
 
-  app.get('/api/az/meta', (req, res) => res.json({ prices: PRICES, freeRsvpLimit: FREE_RSVP_LIMIT, storage: storageMode(), db: db.kind, gateways: Object.entries(gateways).filter(([, g]) => g.enabled()).map(([k]) => k) }));
+  app.get('/api/az/meta', wrap(async (req, res) => { const c = await cfg(); res.json({ prices: c.prices, freeRsvpLimit: c.freeRsvpLimit, freeGuests: c.freeGuests, storage: storageMode(), db: db.kind, gateways: Object.entries(gateways).filter(([, g]) => g.enabled()).map(([k]) => k) }); }));
 
   // ───── صفحة الدعوة العامة ─────
   const publicEvent = async (slug) => {
@@ -130,7 +148,7 @@ module.exports = function mountAzima(app, { wrap, bad, normPhone, baseUrl }) {
     res.json({
       slug: e.slug, kind: e.kind, audience: e.audience, lang: e.lang, design: e.design, header: e.header, text_id: e.text_id, custom_text: e.custom_text,
       fields: JSON.parse(e.fields), photo_url: e.paid ? e.photo_url : null, music: e.paid ? e.music : null, rsvp: !!e.rsvp,
-      premium: !!e.paid, locked, rsvpFull: !e.paid && c >= FREE_RSVP_LIMIT, siblings, guest,
+      premium: !!e.paid, locked, rsvpFull: !e.paid && c >= (await cfg()).freeRsvpLimit, siblings, guest,
     });
   }));
   app.post('/api/az/i/:slug/rsvp', wrap(async (req, res) => {
@@ -149,7 +167,7 @@ module.exports = function mountAzima(app, { wrap, bad, normPhone, baseUrl }) {
     let rsvpId;
     if (prev) { rsvpId = prev.id; await db.run('UPDATE az_rsvps SET name=?, phone=?, attending=?, count=?, message=? WHERE id=?', name, phone, attending, count, message, prev.id); }
     else {
-      if (!e.paid && (await db.one('SELECT COUNT(*) AS c FROM az_rsvps WHERE event_id=?', e.id)).c >= FREE_RSVP_LIMIT) throw bad('وصلت الدعوة حد تأكيدات النسخة المجانية — بلّغ صاحب الدعوة', 402);
+      if (!e.paid && (await db.one('SELECT COUNT(*) AS c FROM az_rsvps WHERE event_id=?', e.id)).c >= (await cfg()).freeRsvpLimit) throw bad('وصلت الدعوة حد تأكيدات النسخة المجانية — بلّغ صاحب الدعوة', 402);
       rsvpId = (await db.run('INSERT INTO az_rsvps(event_id,name,phone,attending,count,message,device) VALUES(?,?,?,?,?,?,?)', e.id, name, phone, attending, count, message, device)).id;
     }
     if (guest && guest.rsvp_id !== rsvpId) await db.run('UPDATE az_guests SET rsvp_id=?, opened_at=COALESCE(opened_at, ?) WHERE id=?', rsvpId, new Date().toISOString(), guest.id);
@@ -190,13 +208,13 @@ module.exports = function mountAzima(app, { wrap, bad, normPhone, baseUrl }) {
         (SELECT COUNT(*) FROM az_guests g WHERE g.event_id=e.id) AS invited,
         (SELECT COUNT(*) FROM az_guests g WHERE g.event_id=e.id AND g.opened_at IS NOT NULL) AS opened
         FROM az_events e WHERE package_id=? ORDER BY id`, p.id);
-      out.push({ ...p, price: PRICES[p.type].price, events: events.map((e) => ({ ...e, rsvp: !!e.rsvp, fields: JSON.parse(e.fields), needsPayment: !p.paid && usesPremium(e) })) });
+      out.push({ ...p, price: (await cfg()).prices[p.type].price, events: events.map((e) => ({ ...e, rsvp: !!e.rsvp, fields: JSON.parse(e.fields), needsPayment: !p.paid && usesPremium(e) })) });
     }
     res.json(out);
   }));
 
   H.post('/packages', wrap(async (req, res) => {
-    const type = PRICES[req.body.type] ? req.body.type : 'single';
+    const type = ['single', 'bundle', 'business'].includes(req.body.type) ? req.body.type : 'single';
     const events = Array.isArray(req.body.events) ? req.body.events.slice(0, 12) : [];
     if (!events.length) throw bad('أضف مناسبة واحدة على الأقل');
     const clean = events.map(cleanEvent);
@@ -230,7 +248,6 @@ module.exports = function mountAzima(app, { wrap, bad, normPhone, baseUrl }) {
   H.delete('/packages/:id', wrap(async (req, res) => { const p = await ownPackage(req, req.params.id); await db.run('DELETE FROM az_packages WHERE id=?', p.id); res.json({ ok: true }); }));
 
   // ───── قائمة المدعوين (رابط شخصي لكل ضيف) ─────
-  const FREE_GUESTS = 20, MAX_GUESTS = 1500;
   H.get('/events/:id/guests', wrap(async (req, res) => {
     const e = await ownEvent(req, req.params.id);
     const rows = await db.all(`SELECT g.id, g.name, g.phone, g.token, g.seats, g.opened_at, r.attending, r.count, r.message
@@ -244,8 +261,9 @@ module.exports = function mountAzima(app, { wrap, bad, normPhone, baseUrl }) {
     })).filter((g) => g.name);
     if (!list.length) throw bad('اكتب اسم واحد على الأقل');
     const have = (await db.one('SELECT COUNT(*) AS c FROM az_guests WHERE event_id=?', e.id)).c;
-    const cap = e.paid ? MAX_GUESTS : FREE_GUESTS;
-    if (have + list.length > cap) throw bad(e.paid ? `الحد ${MAX_GUESTS} مدعو للدعوة الوحدة` : `النسخة المجانية لحد ${FREE_GUESTS} مدعو — فعّل الدعوة للقائمة الكاملة`, 402);
+    const { freeGuests, maxGuests } = await cfg();
+    const cap = e.paid ? maxGuests : freeGuests;
+    if (have + list.length > cap) throw bad(e.paid ? `الحد ${maxGuests} مدعو للدعوة الوحدة` : `النسخة المجانية لحد ${freeGuests} مدعو — فعّل الدعوة للقائمة الكاملة`, 402);
     await db.tx(async (t) => {
       for (const g of list) await t.run('INSERT INTO az_guests(event_id,name,phone,seats,token) VALUES(?,?,?,?,?)', e.id, g.name, g.phone, g.seats, crypto.randomBytes(5).toString('base64url'));
     });
@@ -289,10 +307,11 @@ module.exports = function mountAzima(app, { wrap, bad, normPhone, baseUrl }) {
     if (p.paid) throw bad('الباقة مفعّلة مسبقاً');
     const g = gateways[req.body.method];
     if (!g || !g.enabled()) throw bad('طريقة الدفع غير متاحة حالياً');
-    const amount = PRICES[p.type].price;
+    const P = (await cfg()).prices;
+    const amount = P[p.type].price;
     const { id: payId } = await db.run('INSERT INTO az_payments(package_id,amount,method) VALUES(?,?,?)', p.id, amount, req.body.method);
     try {
-      const r = await g.create({ amount, orderId: `AZ-${payId}`, description: `Azima ${PRICES[p.type].name}` });
+      const r = await g.create({ amount, orderId: `AZ-${payId}`, description: `Azima ${P[p.type].name}` });
       await db.run('UPDATE az_payments SET external_id=? WHERE id=?', r.externalId, payId);
       const redirectUrl = req.body.method === 'mock' ? `/azima/pay/${payId}` : r.redirectUrl;
       res.json({ paymentId: payId, amount, redirectUrl: redirectUrl.startsWith('/') ? `${baseUrl(req)}${redirectUrl}` : redirectUrl, ...(r.extra || {}) });
@@ -318,6 +337,108 @@ module.exports = function mountAzima(app, { wrap, bad, normPhone, baseUrl }) {
     if (req.body.ok === false) await db.run("UPDATE az_payments SET status='failed' WHERE id=?", pay.id); else await markPaid(pay.id);
     res.json({ ok: true });
   }));
+
+  // ───── لوحة إدارة المنصة (لصاحب المشروع) ─────
+  const A = express.Router();
+  A.use(async (req, res, next) => {
+    try {
+      const p = jwt.verify((req.headers.authorization || '').replace('Bearer ', ''), JWT_SECRET);
+      const u = p.az && (await db.one('SELECT id, role FROM az_users WHERE id=?', p.id));
+      if (!u || u.role !== 'admin') return res.status(403).json({ error: 'للمدير فقط' });
+      req.user = p; next();
+    } catch { res.status(401).json({ error: 'سجّل الدخول من جديد' }); }
+  });
+  const dayKey = (d) => new Date(d).toISOString().slice(0, 10);
+  A.get('/overview', wrap(async (req, res) => {
+    const days = Math.max(7, Math.min(90, Number(req.query.days) || 30));
+    const since = new Date(Date.now() - (days - 1) * 864e5); since.setUTCHours(0, 0, 0, 0);
+    const n = async (sql, ...a) => Number((await db.one(sql, ...a))?.c || 0);
+    const [users, packages, paidPkgs, events, rsvps, invited, views, confirmed] = await Promise.all([
+      n('SELECT COUNT(*) AS c FROM az_users'), n('SELECT COUNT(*) AS c FROM az_packages'), n('SELECT COUNT(*) AS c FROM az_packages WHERE paid=1'),
+      n('SELECT COUNT(*) AS c FROM az_events'), n('SELECT COUNT(*) AS c FROM az_rsvps'), n('SELECT COUNT(*) AS c FROM az_guests'),
+      n('SELECT COALESCE(SUM(views),0) AS c FROM az_events'), n('SELECT COALESCE(SUM(count),0) AS c FROM az_rsvps WHERE attending=1'),
+    ]);
+    const pays = await db.all("SELECT p.id, p.amount, p.method, p.created_at, p.note, k.type, k.title, u.name AS owner FROM az_payments p JOIN az_packages k ON k.id=p.package_id JOIN az_users u ON u.id=k.owner_id WHERE p.status='success' ORDER BY p.id DESC");
+    const month = new Date().toISOString().slice(0, 7), today = dayKey(Date.now());
+    const revenue = { total: 0, month: 0, today: 0, byType: {}, byMethod: {} };
+    for (const p of pays) {
+      const d = dayKey(p.created_at);
+      revenue.total += p.amount; if (d.startsWith(month)) revenue.month += p.amount; if (d === today) revenue.today += p.amount;
+      revenue.byType[p.type] = (revenue.byType[p.type] || 0) + p.amount; revenue.byMethod[p.method] = (revenue.byMethod[p.method] || 0) + p.amount;
+    }
+    // سلسلة يومية
+    const series = [];
+    for (let i = 0; i < days; i++) series.push({ day: dayKey(since.getTime() + i * 864e5), revenue: 0, signups: 0, invitations: 0, rsvps: 0 });
+    const idx = Object.fromEntries(series.map((x, i) => [x.day, i]));
+    const bump = (rows, key, val = () => 1) => rows.forEach((r) => { const i = idx[dayKey(r.created_at)]; if (i !== undefined) series[i][key] += val(r); });
+    bump(pays, 'revenue', (r) => r.amount);
+    bump(await db.all('SELECT created_at FROM az_users'), 'signups');
+    bump(await db.all('SELECT created_at FROM az_packages'), 'invitations');
+    bump(await db.all('SELECT created_at FROM az_rsvps'), 'rsvps');
+    const withPkg = await n('SELECT COUNT(DISTINCT owner_id) AS c FROM az_packages');
+    const withPaid = await n('SELECT COUNT(DISTINCT owner_id) AS c FROM az_packages WHERE paid=1');
+    const topDesigns = await db.all('SELECT design, COUNT(*) AS c FROM az_events GROUP BY design ORDER BY c DESC LIMIT 8');
+    const byKind = await db.all('SELECT kind, COUNT(*) AS c FROM az_events GROUP BY kind ORDER BY c DESC');
+    const byLang = await db.all('SELECT lang, COUNT(*) AS c FROM az_events GROUP BY lang ORDER BY c DESC');
+    res.json({
+      totals: { users, packages, paidPkgs, events, rsvps, invited, views, confirmed }, revenue, series,
+      funnel: [{ k: 'سجّلوا', v: users }, { k: 'سوّوا دعوة', v: withPkg }, { k: 'دفعوا', v: withPaid }],
+      topDesigns, byKind, byLang, recentPayments: pays.slice(0, 12), settings: await cfg(),
+    });
+  }));
+  A.get('/users', wrap(async (req, res) => {
+    const q = `%${String(req.query.q || '').trim()}%`;
+    res.json(await db.all(`SELECT u.id, u.name, u.phone, u.role, u.created_at,
+      (SELECT COUNT(*) FROM az_packages k WHERE k.owner_id=u.id) AS packages,
+      (SELECT COUNT(*) FROM az_packages k WHERE k.owner_id=u.id AND k.paid=1) AS paid,
+      (SELECT COALESCE(SUM(p.amount),0) FROM az_payments p JOIN az_packages k ON k.id=p.package_id WHERE k.owner_id=u.id AND p.status='success') AS spent
+      FROM az_users u WHERE u.name LIKE ? OR u.phone LIKE ? ORDER BY u.id DESC LIMIT 200`, q, q));
+  }));
+  A.get('/packages', wrap(async (req, res) => {
+    const q = `%${String(req.query.q || '').trim()}%`;
+    const st = req.query.status === 'paid' ? ' AND k.paid=1' : req.query.status === 'unpaid' ? ' AND k.paid=0' : '';
+    const rows = await db.all(`SELECT k.*, u.name AS owner, u.phone AS owner_phone,
+      (SELECT COUNT(*) FROM az_events e WHERE e.package_id=k.id) AS events,
+      (SELECT COALESCE(SUM(r.count),0) FROM az_rsvps r JOIN az_events e ON e.id=r.event_id WHERE e.package_id=k.id AND r.attending=1) AS guests,
+      (SELECT e.slug FROM az_events e WHERE e.package_id=k.id ORDER BY e.id DESC LIMIT 1) AS slug,
+      (SELECT e.design FROM az_events e WHERE e.package_id=k.id ORDER BY e.id DESC LIMIT 1) AS design
+      FROM az_packages k JOIN az_users u ON u.id=k.owner_id WHERE (k.title LIKE ? OR u.name LIKE ? OR u.phone LIKE ?)${st} ORDER BY k.id DESC LIMIT 300`, q, q, q);
+    const P = (await cfg()).prices;
+    res.json(rows.map((r) => ({ ...r, price: P[r.type]?.price })));
+  }));
+  // تفعيل يدوي (دفع نقدي عند وكيل/مندوب) أو إلغاء التفعيل
+  A.post('/packages/:id/activate', wrap(async (req, res) => {
+    const k = await db.one('SELECT * FROM az_packages WHERE id=?', req.params.id);
+    if (!k) throw bad('غير موجود', 404);
+    const paid = req.body.paid === false ? 0 : 1;
+    await db.tx(async (t) => {
+      await t.run('UPDATE az_packages SET paid=? WHERE id=?', paid, k.id);
+      if (paid && !k.paid) {
+        const amount = Number(req.body.amount) >= 0 && req.body.amount !== undefined ? Number(req.body.amount) : (await cfg()).prices[k.type].price;
+        await t.run("INSERT INTO az_payments(package_id,amount,method,status,note) VALUES(?,?,'manual','success',?)", k.id, amount, String(req.body.note || 'تفعيل يدوي من الإدارة').slice(0, 200));
+      }
+    });
+    res.json({ ok: true, paid });
+  }));
+  A.put('/settings', wrap(async (req, res) => {
+    const b = req.body || {};
+    const put = (k, v) => db.one('SELECT key FROM az_settings WHERE key=?', k).then((row) => (row ? db.run('UPDATE az_settings SET value=? WHERE key=?', JSON.stringify(v), k) : db.run('INSERT INTO az_settings(key,value) VALUES(?,?)', k, JSON.stringify(v))));
+    if (b.prices) {
+      const pr = {};
+      for (const t of ['single', 'bundle', 'business']) { const v = Math.round(Number(b.prices[t]?.price ?? b.prices[t])); if (v >= 250 && v <= 10000000) pr[t] = { price: v }; }
+      if (b.prices.bundle?.was) pr.bundle = { ...(pr.bundle || {}), was: Math.round(Number(b.prices.bundle.was)) };
+      await put('prices', pr);
+    }
+    for (const k of ['freeRsvpLimit', 'freeGuests', 'maxGuests']) if (Number(b[k]) > 0) await put(k, Math.round(Number(b[k])));
+    cache.v = null;
+    res.json(await cfg());
+  }));
+  A.post('/users/:id/role', wrap(async (req, res) => {
+    if (Number(req.params.id) === req.user.id) throw bad('ما تگدر تغيّر دورك بنفسك');
+    await db.run('UPDATE az_users SET role=? WHERE id=?', req.body.role === 'admin' ? 'admin' : 'host', req.params.id);
+    res.json({ ok: true });
+  }));
+  app.use('/api/az/admin', A);
 
   app.use('/api/az', H);
 
