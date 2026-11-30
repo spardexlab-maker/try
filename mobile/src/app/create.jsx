@@ -14,6 +14,7 @@ import { KINDS, HEADERS, textsFor, fieldsFor, fill, dateParts, timeLabel } from 
 import { api, fileToDataUrl, apiBase } from '../lib/api';
 import { iqd } from '../lib/format';
 import { setDraftPreview } from '../lib/draft';
+import { NAME_FONTS } from '../shared/fonts';
 
 const ND = Platform.OS !== 'web';
 const TYPES = [
@@ -154,9 +155,9 @@ function StepOccasion({ s, set }) {
       {s.type === 'single' && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 20 }}>
           {SINGLE_KINDS.map((k) => (
-            <Option key={k} active={s.kind === k} onPress={() => set({ kind: k })} style={{ width: '30.5%', alignItems: 'center', paddingVertical: 14 }}>
-              <T style={{ fontSize: 26, lineHeight: 36 }}>{KINDS[k].icon}</T><T v="small" center style={{ color: C.text }}>{KINDS[k].ar}</T>
-            </Option>
+            <View key={k} style={{ width: '31.5%' }}><Option active={s.kind === k} onPress={() => set({ kind: k })} style={{ alignItems: 'center', paddingVertical: 14 }}>
+              <T style={{ fontSize: 26, lineHeight: 36 }} center>{KINDS[k].icon}</T><T v="small" center style={{ color: C.text }}>{KINDS[k].ar}</T>
+            </Option></View>
           ))}
         </View>
       )}
@@ -232,6 +233,18 @@ function StepText({ s, set, kinds }) {
   return (
     <>
       <H t="نص الدعوة" sub="اختار نص جاهز أو اكتب نصك — الأسماء تنملي لوحدها" />
+      <T v="h3" style={{ marginBottom: 10 }}>خط الأسماء</T>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 24 }}>
+        {NAME_FONTS.map((nf) => {
+          const sample = [s.fields.groom, s.fields.bride].filter(Boolean).join(' و ') || s.fields.business || s.fields.name || 'علي و زهراء';
+          return (
+            <View key={nf.id || 'auto'} style={{ width: '48.5%' }}><Option active={(s.fields.font || '') === nf.id} onPress={() => set({ fields: { ...s.fields, font: nf.id } })} style={{ alignItems: 'center', paddingVertical: 12, paddingHorizontal: 8 }}>
+              <T center numberOfLines={1} style={{ fontFamily: nf.rn || F.display, fontSize: 22 * (nf.k || 1), lineHeight: 22 * (nf.k || 1) * (nf.lh || 1.5), color: C.gold2 }}>{nf.id ? sample : '✦'}</T>
+              <T v="small" center>{nf.name}</T>
+            </Option></View>
+          );
+        })}
+      </View>
       <T v="h3" style={{ marginBottom: 10 }}>الافتتاحية</T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 24 }}>
         {(HEADERS[s.lang] || HEADERS.ar).map(([k, t]) => (

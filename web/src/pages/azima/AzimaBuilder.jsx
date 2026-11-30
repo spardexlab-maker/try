@@ -9,6 +9,7 @@ import InvitationCard from '../../azima/InvitationCard';
 import { DESIGNS, PALETTES, STYLES, designById } from '../../azima/designs';
 import { KINDS, HEADERS, textsFor, fieldsFor, fill } from '../../azima/texts';
 import { MUSIC, playMusic } from '../../azima/music';
+import { NAME_FONTS } from '../../azima/fonts';
 
 const TYPES = [
   { type: 'bundle', title: 'باقة العرس', sub: 'مشية + حنة + عرس', kinds: ['mashya', 'henna', 'wedding'], icon: '💍', hot: true },
@@ -282,6 +283,20 @@ function StepText({ s, set, kinds }) {
   return (
     <div>
       <H t="نص الدعوة" sub="اختار من النصوص الجاهزة أو اكتب نصك — الأسماء تنملي تلقائياً" />
+      <p className="label">خط الأسماء</p>
+      <div className="mb-7 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+        {NAME_FONTS.map((nf) => {
+          const sample = [s.fields.groom, s.fields.bride].filter(Boolean).join(' و ') || s.fields.business || s.fields.name || 'علي و زهراء';
+          const on = (s.fields.font || '') === nf.id;
+          return (
+            <button key={nf.id || 'auto'} onClick={() => set({ fields: { ...s.fields, font: nf.id } })}
+              className={`rounded-2xl border p-3 text-center transition ${on ? 'border-volt-400 bg-volt-400/10' : 'border-white/10 bg-white/[0.03] hover:bg-white/[0.06]'}`}>
+              <p className="truncate text-volt-200" style={{ fontFamily: nf.css || '"Aref Ruqaa", serif', fontSize: `${1.55 * (nf.k || 1)}rem`, lineHeight: nf.lh || 1.4 }}>{nf.id ? sample : '✦'}</p>
+              <p className="mt-1 text-xs text-slate-400">{nf.name}</p>
+            </button>
+          );
+        })}
+      </div>
       <p className="label">الافتتاحية</p>
       <div className="mb-6 flex flex-wrap gap-2">
         {(HEADERS[s.lang] || HEADERS.ar).map(([k, t]) => (

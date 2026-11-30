@@ -5,6 +5,7 @@ import Svg, { Path, Circle, Ellipse, G, Defs, Pattern, Rect, RadialGradient, Sto
 import { designById } from '../shared/designs';
 import { KINDS, headerText, invitationText, headline } from '../shared/texts';
 import { F } from './theme';
+import { nameFont } from '../shared/fonts';
 
 const STYLE_FONT = [F.display, F.amiri, F.messiri, F.kufi, F.headM, F.amiri, F.display, F.messiri];
 const fontFor = (si, lang) => (lang === 'en' ? 'serif' : lang === 'ku' ? F.body : STYLE_FONT[si]);
@@ -160,6 +161,7 @@ function InviteCard({ inv, width = 160, showText = true }) {
   const lang = inv.lang || 'ar';
   const font = fontFor(d.si, lang);
   const head = headline(inv) || 'الأسماء';
+  const nf = nameFont(inv.fields?.font);
   const body = showText ? invitationText(inv) : '';
   const padX = d.si === 5 ? width * 0.2 : d.si === 1 ? width * 0.15 : width * 0.12;
   const padTop = d.si === 1 ? width * 0.32 : d.si === 6 ? width * 0.26 : width * 0.16;
@@ -175,7 +177,7 @@ function InviteCard({ inv, width = 160, showText = true }) {
         )}
         {!!inv.header && <Text numberOfLines={2} style={{ fontFamily: F.amiri, fontSize: 11 * k + 2, lineHeight: 18 * k + 4, color: p.muted, textAlign: 'center' }}>{headerText(lang, inv.header)}</Text>}
         <Text style={{ fontFamily: F.body, fontSize: 9 * k + 2, color: p.muted, marginTop: 4, letterSpacing: 1 }}>{KINDS[inv.kind]?.icon} {KINDS[inv.kind]?.[lang]}</Text>
-        <Text numberOfLines={2} adjustsFontSizeToFit style={{ fontFamily: lang === 'en' ? 'serif' : d.si === 4 ? F.head : F.display, fontSize: 34 * k + 4, lineHeight: 50 * k + 6, color: p.accent, textAlign: 'center', marginTop: 6 * k }}>{head}</Text>
+        <Text numberOfLines={2} adjustsFontSizeToFit style={{ fontFamily: nf ? nf.rn : lang === 'en' ? 'serif' : d.si === 4 ? F.head : F.display, fontSize: (34 * k + 4) * (nf?.k || 1), lineHeight: (34 * k + 4) * (nf?.k || 1) * (nf?.lh || 1.4), color: p.accent, textAlign: 'center', marginTop: 6 * k }}>{head}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 * k, marginVertical: 8 * k }}>
           <View style={{ height: 1, width: 40 * k, backgroundColor: p.accent }} />
           <View style={{ width: 7 * k + 1, height: 7 * k + 1, backgroundColor: p.accent, transform: [{ rotate: '45deg' }] }} />

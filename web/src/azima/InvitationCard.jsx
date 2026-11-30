@@ -6,6 +6,7 @@ import { designById, fontFor } from './designs';
 import { KINDS, UI, headerText, invitationText, headline, dateParts, timeLabel } from './texts';
 import { Ornament, Divider } from './Ornaments';
 import { playMusic } from './music';
+import { nameFont } from './fonts';
 
 const ease = [0.22, 1, 0.36, 1];
 
@@ -165,6 +166,7 @@ export default function InvitationCard({ inv, mode = 'full', onRsvp, opened: ope
   const font = fontFor(design, lang);
   const text = invitationText(inv);
   const head = headline(inv);
+  const nf = nameFont(f.font);
   const dp = dateParts(f.date, lang);
   const mapUrl = f.map || (f.venue || f.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${f.venue || ''} ${f.address || ''}`)}` : '');
   const initials = KINDS[inv.kind]?.couple ? [f.groom?.trim()[0], f.bride?.trim()[0]].filter(Boolean).join(lang === 'en' ? '&' : ' ') : (head || '').trim()[0];
@@ -214,8 +216,9 @@ export default function InvitationCard({ inv, mode = 'full', onRsvp, opened: ope
           </motion.div>
         )}
         {head && (
-          <motion.h1 {...stagger(2)} className={`my-4 leading-tight ${mode === 'mini' ? 'text-2xl' : 'text-[2.6rem]'}`}
-            style={{ ...headStyle, fontFamily: lang === 'en' ? '"Great Vibes", cursive' : design.si === 4 ? '"Readex Pro", sans-serif' : '"Aref Ruqaa", "Amiri", serif', fontWeight: 700 }}>
+          <motion.h1 {...stagger(2)} className={`my-4 ${mode === 'mini' ? 'text-2xl' : 'text-[2.6rem]'}`}
+            style={{ ...headStyle, fontFamily: nf ? nf.css : lang === 'en' ? '"Great Vibes", cursive' : design.si === 4 ? '"Readex Pro", sans-serif' : '"Aref Ruqaa", "Amiri", serif', fontWeight: nf ? 'normal' : 700,
+              fontSize: nf ? `${(mode === 'mini' ? 1.5 : 2.6) * nf.k}rem` : undefined, lineHeight: nf ? nf.lh : 1.25 }}>
             {head}
           </motion.h1>
         )}
