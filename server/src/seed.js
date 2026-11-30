@@ -130,6 +130,27 @@ async function seedAzima() {
       pid, slug, kind, aud, 'ar', design, kind === 'wedding' ? 'rum21' : 'bism', text, JSON.stringify({ ...base, ...f }), music, 120 + i * 37);
     for (let k = 0; k < 8 + i * 3; k++) await az.run('INSERT INTO az_rsvps(event_id,name,attending,count,message) VALUES(?,?,?,?,?)', eid, names[(k + i) % names.length], k % 7 === 6 ? 0 : 1, 1 + ((k * 3 + i) % 5), msgs[k % msgs.length]);
   }
+  // زبائن تجريبيين على مدى 30 يوم (حتى تبين لوحة الإدارة بأرقام واقعية)
+  const people = ['حيدر الساعدي', 'مصطفى العبيدي', 'زينب كاظم', 'علي الكعبي', 'سجاد الزبيدي', 'رقية حسن', 'كرار الدليمي', 'ميس عادل', 'أحمد الجبوري', 'نور الشمري', 'ياسر التميمي', 'دعاء فلاح', 'منتظر العامري', 'هبة الربيعي', 'عباس اللامي', 'تبارك سعد', 'حسن المالكي', 'آية جواد', 'محمد الحلي', 'سارة البصري', 'يوسف العزاوي', 'مريم النجفي', 'عمار الفتلاوي', 'غدير صباح'];
+  const designs = ['p0-s6-o0', 'p2-s2-o0', 'p3-s1-o1', 'p0-s0-o0', 'p8-s3-o0', 'p5-s0-o1', 'p2-s7-o1', 'p1-s1-o0', 'p9-s5-o0', 'p11-s7-o0'];
+  const kinds = [['bundle', ['mashya', 'henna', 'wedding']], ['single', ['wedding']], ['single', ['engagement']], ['business', ['opening']], ['single', ['birthday']], ['single', ['henna']]];
+  const price = { single: 15000, bundle: 30000, business: 25000 };
+  const methods = ['zaincash', 'zaincash', 'fib', 'manual'];
+  const iso = (daysAgo, h = 12) => new Date(Date.now() - daysAgo * 864e5 + h * 36e5 / 10).toISOString();
+  for (let i = 0; i < people.length; i++) {
+    const ago = Math.floor((i * 29) / people.length);
+    const { id: u } = await az.run('INSERT INTO az_users(phone,name,password_hash,created_at) VALUES(?,?,?,?)', '96478' + String(20000000 + i * 4111).slice(0, 8), people[i], hashPassword('123456'), iso(ago, i % 10));
+    if (i % 5 === 4) continue; // بعضهم سجّل وما سوّى دعوة
+    const [type, ks] = kinds[i % kinds.length];
+    const paid = i % 3 !== 2 ? 1 : 0;
+    const { id: pk } = await az.run('INSERT INTO az_packages(owner_id,type,title,paid,created_at) VALUES(?,?,?,?,?)', u, type, people[i], paid, iso(Math.max(0, ago - 1), i % 10));
+    for (const k of ks) {
+      const { id: ev } = await az.run('INSERT INTO az_events(package_id,slug,kind,audience,lang,design,header,text_id,fields,rsvp,views,created_at) VALUES(?,?,?,?,?,?,?,?,?,1,?,?)',
+        pk, 'seed' + i + k, k, 'all', i % 9 === 0 ? 'ku' : i % 11 === 0 ? 'en' : 'ar', designs[(i + k.length) % designs.length], 'bism', null, JSON.stringify({ groom: people[i].split(' ')[0], business: people[i] }), 30 + i * 7, iso(Math.max(0, ago - 1)));
+      for (let r = 0; r < 3 + (i % 9); r++) await az.run('INSERT INTO az_rsvps(event_id,name,attending,count,created_at) VALUES(?,?,?,?,?)', ev, names[(r + i) % names.length], r % 6 === 5 ? 0 : 1, 1 + (r % 4), iso(Math.max(0, ago - 1 - (r % 3)), r));
+    }
+    if (paid) await az.run("INSERT INTO az_payments(package_id,amount,method,status,created_at) VALUES(?,?,?,'success',?)", pk, price[type], methods[i % methods.length], iso(Math.max(0, ago - 1), i % 10));
+  }
 }
 function cid_rand(s) { return [...s].reduce((a, c) => a + c.charCodeAt(0), 0); }
 

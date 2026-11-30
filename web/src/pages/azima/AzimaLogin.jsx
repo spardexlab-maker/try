@@ -11,7 +11,7 @@ export default function AzimaLogin() {
   const toast = useToast();
   const submit = async (e) => {
     e.preventDefault(); setBusy(true);
-    try { const r = await api('/az/auth/login', { method: 'POST', body: f }); session.set(r); nav('/azima/app'); }
+    try { const r = await api('/az/auth/login', { method: 'POST', body: f }); session.set(r); nav(r.user.role === 'az_admin' ? '/azima/admin' : '/azima/app'); }
     catch (err) { toast(err.message, 'err'); } finally { setBusy(false); }
   };
   return (

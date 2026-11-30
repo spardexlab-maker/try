@@ -17,5 +17,5 @@ export async function api(path, { method = 'GET', body } = {}) {
   return data;
 }
 export function homeFor(role) {
-  return { admin: '/admin', provider: '/app', collector: '/app/collect', subscriber: '/me', doctor: '/clinic', secretary: '/clinic', host: '/azima/app' }[role] || '/';
+  return { admin: '/admin', provider: '/app', collector: '/app/collect', subscriber: '/me', doctor: '/clinic', secretary: '/clinic', host: '/azima/app', az_admin: '/azima/admin' }[role] || '/';
 }
