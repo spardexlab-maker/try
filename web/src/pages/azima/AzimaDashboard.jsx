@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { Plus, Users, Eye, Copy, MessageCircle, Pencil, ExternalLink, LogOut, Crown, Trash2, UserCheck, UserX, Printer, CopyPlus } from 'lucide-react';
 import { api, session } from '../../lib/api';
 import { iqd, timeAgo } from '../../lib/format';
-import { Logo, Aurora, Sheet, Empty, Skeleton, AnimatedNumber, useAsync, useToast, ease } from '../../ui';
+import { Logo, Aurora, Sheet, Empty, Skeleton, AnimatedNumber, useAsync, useToast, ease, Spinner } from '../../ui';
 import { PayFlow } from '../../ui/PayFlow';
 import InvitationCard from '../../azima/InvitationCard';
 import { KINDS } from '../../azima/texts';
@@ -15,6 +15,7 @@ export default function AzimaDashboard() {
   const pk = useAsync(() => api('/az/packages'), []);
   const gw = useAsync(() => api('/meta'), []);
   const [guests, setGuests] = useState(null);
+  const [invites, setInvites] = useState(null);
   const [pay, setPay] = useState(null);
   const nav = useNavigate();
   const toast = useToast();
@@ -86,6 +87,10 @@ export default function AzimaDashboard() {
                         <a href={`/inv/${e.slug}?preview=1`} target="_blank" rel="noreferrer" className="btn-ghost !rounded-xl !p-2.5" title="فتح" aria-label="فتح"><ExternalLink size={17} /></a>
                         <Link to={`/azima/edit/${e.id}`} className="btn-ghost !rounded-xl !p-2.5" title="تعديل" aria-label="تعديل"><Pencil size={17} /></Link>
                       </div>
+                      <button onClick={() => setInvites(e)} className="mt-2 flex w-full items-center justify-between rounded-xl border border-volt-400/25 bg-volt-400/5 px-3 py-2 text-xs text-volt-100 hover:bg-volt-400/10">
+                        <span className="flex items-center gap-1.5"><Users size={14} /> قائمة المدعوين</span>
+                        <span className="text-slate-400">{e.invited ? `${e.invited} مدعو · ${e.opened} فتحوا` : 'رابط شخصي لكل ضيف'}</span>
+                      </button>
                       <button onClick={() => dup(e)} className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-xs text-slate-400 hover:bg-white/5"><CopyPlus size={14} /> {e.audience === 'all' ? 'سوّي نسخة للنساء' : `سوّي نسخة ${e.audience === 'men' ? 'للنساء' : 'للرجال'}`}</button>
                     </div>
                   </div>
@@ -97,6 +102,7 @@ export default function AzimaDashboard() {
       </div>
 
       <GuestsSheet ev={guests} onClose={() => setGuests(null)} />
+      <InviteListSheet ev={invites} onClose={() => { setInvites(null); pk.reload(); }} />
       <Sheet open={!!pay} onClose={() => setPay(null)} title={pay ? `تفعيل «${pay.title}» — ${iqd(pay.price)}` : ''}>
         {pay && <PayFlow gateways={gw.data?.gateways || []} feeNote={false} start={(method) => api(`/az/packages/${pay.id}/checkout`, { method: 'POST', body: { method } })} />}
       </Sheet>
@@ -132,6 +138,65 @@ function GuestsSheet({ ev, onClose }) {
             {r.message && <p className="mt-1 text-sm text-slate-300">💬 {r.message}</p>}
           </div>
         ))}
+      </div>
+    </Sheet>
+  );
+}
+
+const ST = {
+  sent: ['ما فتح', 'bg-white/5 text-slate-400'], opened: ['فتح الدعوة', 'bg-sky-400/15 text-sky-300'],
+  yes: ['أكّد', 'bg-mint-400/15 text-mint-300'], no: ['اعتذر', 'bg-rose-400/15 text-rose-300'],
+};
+// قائمة المدعوين: رابط شخصي لكل ضيف + حالته
+function InviteListSheet({ ev, onClose }) {
+  const list = useAsync(() => (ev ? api(`/az/events/${ev.id}/guests`) : Promise.resolve([])), [ev?.id]);
+  const [bulk, setBulk] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const rows = list.data || [];
+  const parsed = bulk.split('\n').map((l) => l.split(/[,،\t]/).map((x) => x.trim())).filter((r) => r[0]).map(([name, phone, seats]) => ({ name, phone: /\d{10}/.test(phone || '') ? phone : '', seats: Number(seats) || 1 }));
+  const add = async () => {
+    setBusy(true);
+    try { const r = await api(`/az/events/${ev.id}/guests`, { method: 'POST', body: { guests: parsed } }); toast(`انضاف ${r.added} مدعو`); setBulk(''); list.reload(); }
+    catch (e) { toast(e.message, 'err'); } finally { setBusy(false); }
+  };
+  const link = (g) => `${location.origin}/inv/${ev.slug}?g=${g.token}`;
+  const msg = (g) => `أهلاً ${g.name} 🤍\nيشرفنا حضورك ${KINDS[ev.kind].ar}${g.seats > 1 ? ` (الدعوة لـ ${g.seats} أشخاص)` : ''}\nافتح دعوتك الخاصة وأكّد حضورك 👇\n${link(g)}`;
+  const del = async (g) => { await api(`/az/guests/${g.id}`, { method: 'DELETE' }); list.reload(); };
+  const shown = rows.filter((g) => filter === 'all' || g.status === filter);
+  const c = (k) => rows.filter((g) => g.status === k).length;
+  return (
+    <Sheet open={!!ev} onClose={onClose} title={ev ? `قائمة مدعوين ${KINDS[ev.kind].ar}${ev.audience !== 'all' ? ' · ' + AUD[ev.audience] : ''}` : ''} wide>
+      <div className="mb-4 grid grid-cols-4 gap-2 text-center">
+        {[['مدعو', rows.length, ''], ['فتحوا', rows.length - c('sent'), 'text-sky-300'], ['أكدوا', c('yes'), 'text-mint-300'], ['شخص جاي', rows.filter((g) => g.status === 'yes').reduce((s2, g) => s2 + (g.count || 0), 0), 'text-volt-200']].map(([t, v, cl]) => (
+          <div key={t} className="rounded-2xl bg-white/5 p-3"><p className={`font-display text-2xl font-bold tabular-nums ${cl}`}>{v}</p><p className="text-xs text-slate-400">{t}</p></div>
+        ))}
+      </div>
+      <details className="mb-4 rounded-2xl border border-white/10 p-3" open={!rows.length}>
+        <summary className="cursor-pointer text-sm font-semibold text-volt-200">➕ إضافة مدعوين (الصق قائمة)</summary>
+        <textarea className="input mt-3 h-32 text-sm" placeholder={'كل سطر: الاسم، الهاتف، عدد الأشخاص\nأبو حيدر، 07701234567، 4\nعائلة الجبوري، 07801234567، 6'} value={bulk} onChange={(e) => setBulk(e.target.value)} />
+        <button onClick={add} disabled={!parsed.length || busy} className="btn-volt mt-2 w-full !py-2.5 text-sm">{busy ? <Spinner /> : `إضافة ${parsed.length || ''}`}</button>
+      </details>
+      <div className="no-scrollbar mb-3 flex gap-2 overflow-x-auto text-sm">
+        {[['all', 'الكل'], ['sent', 'ما فتحوا'], ['opened', 'فتحوا وما ردوا'], ['yes', 'أكدوا'], ['no', 'اعتذروا']].map(([k, t]) => <button key={k} onClick={() => setFilter(k)} className={`shrink-0 rounded-full px-3 py-1.5 ${filter === k ? 'bg-volt-400 text-ink-950' : 'bg-white/5 text-slate-300'}`}>{t}</button>)}
+      </div>
+      <div className="space-y-2">
+        {list.loading && !list.data && <Spinner className="mx-auto" />}
+        {shown.map((g) => (
+          <div key={g.id} className="flex items-center gap-3 rounded-2xl bg-white/[0.04] p-3">
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/5 font-bold">{g.name.trim()[0]}</div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-semibold">{g.name} {g.seats > 1 && <span className="text-xs text-slate-500">· {g.seats} أشخاص</span>}</p>
+              <span className={`chip mt-0.5 ${ST[g.status][1]}`}>{ST[g.status][0]}{g.status === 'yes' ? ` · ${g.count}` : ''}</span>
+              {g.message && <p className="mt-1 truncate text-xs text-slate-400">💬 {g.message}</p>}
+            </div>
+            <a href={g.phone ? `https://wa.me/964${String(g.phone).replace(/^0/, "")}?text=${encodeURIComponent(msg(g))}` : `https://wa.me/?text=${encodeURIComponent(msg(g))}`} target="_blank" rel="noreferrer" className="grid h-9 w-9 place-items-center rounded-full bg-[#25D366]/15 text-[#5ee08f]" aria-label="واتساب"><MessageCircle size={16} /></a>
+            <button onClick={() => { navigator.clipboard?.writeText(link(g)); toast('انسخ الرابط الشخصي'); }} className="grid h-9 w-9 place-items-center rounded-full bg-white/5" aria-label="نسخ"><Copy size={15} /></button>
+            <button onClick={() => del(g)} className="text-slate-500 hover:text-rose-300" aria-label="حذف"><Trash2 size={15} /></button>
+          </div>
+        ))}
+        {list.data && !shown.length && <p className="py-6 text-center text-slate-500">{rows.length ? 'ماكو أحد بهذا الفلتر' : 'ضيف أسماء المدعوين — كل واحد ياخذ رابط يرحب باسمه'}</p>}
       </div>
     </Sheet>
   );
