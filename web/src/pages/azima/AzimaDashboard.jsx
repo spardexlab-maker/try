@@ -81,14 +81,21 @@ export default function AzimaDashboard() {
                         <span><span className="text-xs text-slate-400">جايين</span><br /><span className="font-display text-3xl font-bold text-mint-300 num"><AnimatedNumber value={e.guests} /></span> <span className="text-sm text-slate-400">ضيف</span></span>
                         <span className="text-left text-xs text-slate-400">{e.responses} رد<br />{e.declined} اعتذار<br />{e.views} مشاهدة</span>
                       </button>
-                      <div className="mt-3 grid grid-cols-4 gap-2">
-                        <button onClick={() => wa(e)} className="btn !rounded-xl bg-[#25D366]/15 !p-2.5 text-[#5ee08f]" title="واتساب" aria-label="واتساب"><MessageCircle size={17} /></button>
-                        <button onClick={() => copy(e)} className="btn-ghost !rounded-xl !p-2.5" title="نسخ الرابط" aria-label="نسخ"><Copy size={17} /></button>
-                        <a href={`/inv/${e.slug}?preview=1`} target="_blank" rel="noreferrer" className="btn-ghost !rounded-xl !p-2.5" title="فتح" aria-label="فتح"><ExternalLink size={17} /></a>
-                        <Link to={`/azima/edit/${e.id}`} className="btn-ghost !rounded-xl !p-2.5" title="تعديل" aria-label="تعديل"><Pencil size={17} /></Link>
+                      <div className="mt-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
+                        <p className="text-xs font-semibold text-slate-200">🔗 الرابط العام — دزه لأي أحد</p>
+                        <p className="mt-0.5 text-[11px] leading-5 text-slate-400">اللي يفتحه يكتب اسمه وعدد الحضور ويأكد — وإنت يزيد عندك العداد</p>
+                        <button onClick={() => copy(e)} dir="ltr" className="mt-2 w-full truncate rounded-xl bg-black/30 px-3 py-2 text-left font-mono text-[11px] text-volt-100 hover:bg-black/40" title="نسخ">{location.host}/inv/{e.slug}</button>
+                        <div className="mt-2 grid grid-cols-2 gap-2">
+                          <button onClick={() => copy(e)} className="btn-volt !rounded-xl !py-2 text-xs"><Copy size={15} /> نسخ الرابط</button>
+                          <button onClick={() => wa(e)} className="btn !rounded-xl bg-[#25D366]/15 !py-2 text-xs text-[#5ee08f]"><MessageCircle size={15} /> واتساب</button>
+                        </div>
+                      </div>
+                      <div className="mt-2 grid grid-cols-2 gap-2">
+                        <a href={`/inv/${e.slug}?preview=1`} target="_blank" rel="noreferrer" className="btn-ghost !rounded-xl !py-2 text-xs"><ExternalLink size={15} /> شوف الدعوة</a>
+                        <Link to={`/azima/edit/${e.id}`} className="btn-ghost !rounded-xl !py-2 text-xs"><Pencil size={15} /> تعديل</Link>
                       </div>
                       <button onClick={() => setInvites(e)} className="mt-2 flex w-full items-center justify-between rounded-xl border border-volt-400/25 bg-volt-400/5 px-3 py-2 text-xs text-volt-100 hover:bg-volt-400/10">
-                        <span className="flex items-center gap-1.5"><Users size={14} /> قائمة المدعوين</span>
+                        <span className="flex items-center gap-1.5"><Users size={14} /> قائمة المدعوين (اختياري)</span>
                         <span className="text-slate-400">{e.invited ? `${e.invited} مدعو · ${e.opened} فتحوا` : 'رابط شخصي لكل ضيف'}</span>
                       </button>
                       <button onClick={() => dup(e)} className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-xs text-slate-400 hover:bg-white/5"><CopyPlus size={14} /> {e.audience === 'all' ? 'سوّي نسخة للنساء' : `سوّي نسخة ${e.audience === 'men' ? 'للنساء' : 'للرجال'}`}</button>

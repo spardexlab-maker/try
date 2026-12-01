@@ -4,7 +4,7 @@ import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Clipboard from 'expo-clipboard';
 import { Feather } from '@expo/vector-icons';
-import { Screen, T, Card, Press, CountUp, Rise, Chip, GoldButton, useToast } from '../../ui/kit';
+import { Screen, T, Card, Press, CountUp, Rise, Chip, GoldButton, GhostButton, useToast } from '../../ui/kit';
 import { C, F } from '../../ui/theme';
 import InviteCard from '../../ui/InviteCard';
 import { api, inviteUrl } from '../../lib/api';
@@ -97,6 +97,19 @@ export default function EventScreen() {
           </LinearGradient>
         </Rise>
 
+        <Rise delay={170} style={{ paddingHorizontal: 20, marginTop: 18 }}>
+          <Card>
+            <T v="h3">🔗 الرابط العام — دزه لأي أحد</T>
+            <T v="small" style={{ marginTop: 2 }}>اللي يفتحه يكتب اسمه وعدد الحضور ويأكد، وإنت يزيد عندك العداد</T>
+            <Press onPress={copy} style={{ marginTop: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.3)' }}>
+              <T numberOfLines={1} style={{ fontFamily: 'monospace', fontSize: 12, color: C.gold2, textAlign: 'left', writingDirection: 'ltr' }}>{url}</T>
+            </Press>
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+              <GoldButton small title="نسخ الرابط" onPress={copy} style={{ flex: 1 }} icon={<Feather name="copy" size={16} color="#1a1408" />} />
+              <GhostButton small title="واتساب" color={C.wa} onPress={whatsapp} style={{ flex: 1 }} />
+            </View>
+          </Card>
+        </Rise>
         <Rise delay={180} style={s.actions}>
           <Action icon="send" label="واتساب" color={C.wa} onPress={whatsapp} />
           <Action icon="share-2" label="مشاركة" onPress={() => Share.share({ message: msg })} />
@@ -108,7 +121,7 @@ export default function EventScreen() {
             <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
               <View style={{ width: 50, height: 50, borderRadius: 18, backgroundColor: C.goldSoft, alignItems: 'center', justifyContent: 'center' }}><Feather name="users" size={22} color={C.gold} /></View>
               <View style={{ flex: 1 }}>
-                <T v="h3">قائمة المدعوين</T>
+                <T v="h3">قائمة المدعوين (اختياري)</T>
                 <T v="small">{e.invited ? `${e.invited} مدعو · ${e.opened} فتحوا الدعوة` : 'رابط شخصي لكل ضيف يرحّب باسمه — وتعرف منو فتح'}</T>
               </View>
               <Feather name="chevron-left" size={20} color={C.gold} />
