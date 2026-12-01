@@ -30,7 +30,7 @@ export function AuthForm({ mode }) {
           <Rise delay={80}><T v="body" muted style={{ marginBottom: 28 }}>{isReg ? 'حساب واحد لكل مناسباتك — والعداد يوصلك لحظة بلحظة' : 'شوف منو أكد حضوره'}</T></Rise>
           <Rise delay={160}>
             {isReg && <Field label="اسمك" value={f.name} onChangeText={(v) => setF({ ...f, name: v })} placeholder="مثلاً: أبو علي" />}
-            <Field label="رقم الهاتف" value={f.phone} onChangeText={(v) => setF({ ...f, phone: v })} placeholder="07XX XXX XXXX" keyboardType="phone-pad" textAlign="left" />
+            <Field label="رقم الهاتف أو الإيميل" value={f.phone} onChangeText={(v) => setF({ ...f, phone: v })} placeholder="07XX XXX XXXX  أو  name@mail.com" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} textAlign="left" />
             <Field label="كلمة المرور" value={f.password} onChangeText={(v) => setF({ ...f, password: v })} secureTextEntry placeholder="6 أحرف على الأقل" />
           </Rise>
           <Rise delay={240} style={{ marginTop: 10 }}>
