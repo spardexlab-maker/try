@@ -49,7 +49,7 @@ export default function AzimaDashboard() {
 
       <div className="mt-6 space-y-6">
         {pk.loading && !pk.data && <Skeleton className="h-64" />}
-        {pk.data?.length === 0 && <Empty icon={Plus} title="ما عندك دعوات بعد" text="سوّي أول دعوة بخمس دقايق — اختار من 224 تصميم." action={<Link to="/azima/new" className="btn-volt">سوّي دعوتك</Link>} />}
+        {pk.data?.length === 0 && <Empty icon={Plus} title="ما عندك دعوات بعد" text="سوّي أول دعوة بخمس دقايق — اختار من 248 تصميم." action={<Link to="/azima/new" className="btn-volt">سوّي دعوتك</Link>} />}
         {pk.data?.map((p, pi) => {
           const needs = p.events.some((e) => e.needsPayment);
           return (

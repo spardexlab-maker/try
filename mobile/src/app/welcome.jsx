@@ -54,7 +54,7 @@ export default function Welcome() {
         <Rise delay={1500} style={{ alignItems: 'center', marginTop: 10 }}>
           <T v="display" center style={{ color: C.gold2 }}>عزيمة</T>
           <T v="h2" center style={{ marginTop: 2 }}>دعوتك تفتح بحركة… وتعرف منو جاي</T>
-          <T v="small" center style={{ marginTop: 8, maxWidth: 300 }}>224 تصميم · مشية وحنة وعرس · رجال ونساء · عداد حضور مباشر</T>
+          <T v="small" center style={{ marginTop: 8, maxWidth: 300 }}>248 تصميم منها 24 فاخر · مشية وحنة وعرس · رجال ونساء · عداد حضور مباشر</T>
         </Rise>
       </View>
       <Rise delay={1800} style={{ gap: 12, paddingBottom: 34 }}>

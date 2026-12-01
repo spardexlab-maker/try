@@ -74,7 +74,7 @@ export default function Pay() {
       </Rise>
       <Rise delay={200} style={{ marginTop: 24 }}>
         <Card style={{ gap: 8 }}>
-          {['كل الـ 224 تصميم', 'موسيقى أو زفّتك الخاصة', 'صور العرسان', 'تأكيد حضور بلا حدود', 'بدون شعار عزيمة'].map((x) => (
+          {['كل الـ 248 تصميم', 'موسيقى أو زفّتك الخاصة', 'صور العرسان', 'تأكيد حضور بلا حدود', 'بدون شعار عزيمة'].map((x) => (
             <View key={x} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Feather name="check" size={16} color={C.gold} /><T>{x}</T></View>
           ))}
         </Card>

@@ -208,7 +208,7 @@ function StepOccasion({ s, set, prices }) {
           </div>
         </motion.div>
       )}
-      <p className="mt-6 rounded-2xl bg-white/5 p-4 text-sm leading-7 text-slate-300">✨ <b>مجاناً:</b> 24 تصميم، وتأكيد حضور حتى 20 ضيف. <b className="text-volt-300">المميز:</b> كل الـ 224 تصميم، موسيقى، صور، وتأكيدات بلا حدود.</p>
+      <p className="mt-6 rounded-2xl bg-white/5 p-4 text-sm leading-7 text-slate-300">✨ <b>مجاناً:</b> 24 تصميم، وتأكيد حضور حتى 20 ضيف. <b className="text-volt-300">المميز:</b> كل الـ 248 تصميم (منها 24 فاخر)، موسيقى، صور، وتأكيدات بلا حدود.</p>
     </div>
   );
 }

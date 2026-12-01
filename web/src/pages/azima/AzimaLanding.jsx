@@ -61,7 +61,7 @@ export default function AzimaLanding() {
 
       <section className="mx-auto max-w-6xl px-4 py-8">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {[[224, 'تصميم'], [69, 'نص جاهز'], [3, 'لغات: عربي، كوردي، English'], [9, 'أنواع مناسبات']].map(([v, t], k) => (
+          {[[248, 'تصميم'], [163, 'نص جاهز'], [3, 'لغات: عربي، كوردي، English'], [9, 'أنواع مناسبات']].map(([v, t], k) => (
             <Reveal key={t} delay={k * 0.08} className="card text-center"><p className="font-display text-4xl font-bold text-volt-300"><AnimatedNumber value={v} /></p><p className="mt-1 text-sm text-slate-400">{t}</p></Reveal>
           ))}
         </div>
@@ -92,7 +92,7 @@ export default function AzimaLanding() {
       <section className="mx-auto max-w-6xl px-4 py-10">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {[[Users, 'عداد الحضور', 'كل ضيف يأكد ويكتب «ويّاي 3». تشوف العدد والأسماء والتهاني لحظة بلحظة.'],
-            [Palette, '224 تصميم و69 نص', 'كلاسيك، قنطرة، ورود، زخرفة إسلامية، شناشيل بغدادية… وتكدر تكتب نصك.'],
+            [Palette, '248 تصميم و163 نص', '24 تصميم فاخر مرسوم يدوياً + كلاسيك، قنطرة، شناشيل بغدادية… وتكدر تكتب نصك.'],
             [Music, 'موسيقى أو زفّتك', 'عود، قانون، دفوف، أو ارفع صوت الزفة الخاصة بيكم.'],
             [Languages, 'عربي · کوردی · English', 'لكل العراق، ولأهلنا برا.'],
             [MapPin, 'خريطة القاعة', 'زر واحد يوصل الضيف للقاعة بدون ما يتصل يسأل.'],
@@ -107,7 +107,7 @@ export default function AzimaLanding() {
         <div className="mt-10 grid gap-5 md:grid-cols-4">
           {[
             { n: 'مجاني', p: 0, f: ['24 تصميم', 'تأكيد حضور حتى 20', 'شعار عزيمة'] },
-            { n: 'مناسبة وحدة', p: 15000, f: ['كل الـ 224 تصميم', 'موسيقى وصور', 'تأكيد بلا حدود', 'رجال ونساء'] },
+            { n: 'مناسبة وحدة', p: 15000, f: ['كل الـ 248 تصميم', 'موسيقى وصور', 'تأكيد بلا حدود', 'رجال ونساء'] },
             { n: 'باقة العرس', p: 30000, was: 45000, hot: true, f: ['مشية + حنة + عرس', 'كل الميزات', 'روابط مرتبطة ببعض', 'توفير 15,000'] },
             { n: 'افتتاح', p: 25000, f: ['محل، مطعم، شركة', 'شعارك وصورك', 'كل الميزات'] },
           ].map((x, k) => (

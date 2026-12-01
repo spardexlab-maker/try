@@ -71,7 +71,7 @@ export default function Home() {
           <Rise delay={200} style={{ alignItems: 'center', marginTop: 50, paddingHorizontal: 30 }}>
             <T style={{ fontSize: 54, lineHeight: 70 }} center>💌</T>
             <T v="h2" center>ما عندك دعوات بعد</T>
-            <T v="small" center>اضغط «دعوة جديدة» واختار من 224 تصميم</T>
+            <T v="small" center>اضغط «دعوة جديدة» واختار من 248 تصميم</T>
           </Rise>
         )}
 
