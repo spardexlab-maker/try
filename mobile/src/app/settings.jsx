@@ -14,7 +14,7 @@ export default function Settings() {
   const user = getSession()?.user;
   const save = async () => {
     setBusy(true);
-    try { await setApiBase(url.trim()); const m = await api('/az/meta'); toast(`متصل ✓ (${m.db === 'pg' ? 'Supabase' : 'محلي'})`); }
+    try { await setApiBase(url.trim()); const m = await api('/az/meta'); toast(`متصل ✓ (${m.db === 'pg' || m.db === 'supabase' ? 'Supabase' : 'محلي'})`); }
     catch (e) { toast(e.message, 'err'); } finally { setBusy(false); }
   };
   return (
