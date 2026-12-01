@@ -63,7 +63,7 @@ const isOurFile = (u) => typeof u === 'string' && (/^\/uploads\/[\w.-]+$/.test(u
 async function saveFile(buf, name, contentType) {
   if (storageMode() === 'supabase') {
     const r = await fetch(`${SB_URL}/storage/v1/object/${BUCKET}/${name}`, {
-      method: 'POST', headers: { Authorization: `Bearer ${SB_KEY}`, apikey: SB_KEY, 'Content-Type': contentType, 'x-upsert': 'false' }, body: buf,
+      method: 'POST', headers: { ...(SB_KEY.startsWith('sb_') ? {} : { Authorization: `Bearer ${SB_KEY}` }), apikey: SB_KEY, 'Content-Type': contentType, 'x-upsert': 'false' }, body: buf,
     });
     if (!r.ok) throw Object.assign(new Error('تعذّر رفع الملف'), { status: 502 });
     return `${SB_URL}/storage/v1/object/public/${BUCKET}/${name}`;
@@ -109,23 +109,33 @@ function cleanEvent(e) {
 module.exports = function mountAzima(app, { wrap, bad, normPhone, baseUrl }) {
   app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '30d' }));
   const sign = (u) => jwt.sign({ id: u.id, role: u.role === 'admin' ? 'az_admin' : 'host', az: 1 }, JWT_SECRET, { expiresIn: '90d' });
-  const userOut = (u) => ({ id: u.id, name: u.name, role: u.role === 'admin' ? 'az_admin' : 'host', phone: u.phone });
+  const userOut = (u) => ({ id: u.id, name: u.name, role: u.role === 'admin' ? 'az_admin' : 'host', phone: u.phone, email: u.email || null });
+  const normEmail = (e) => { const v = String(e || '').trim().toLowerCase(); return /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(v) && v.length <= 120 ? v : null; };
+  const ADMIN_EMAIL = () => (process.env.AZIMA_ADMIN_EMAIL || '').trim().toLowerCase();
 
   // ───── الحسابات ─────
   app.post('/api/az/auth/register', wrap(async (req, res) => {
-    const phone = normPhone(req.body.phone);
+    // التسجيل برقم الهاتف أو بالإيميل (حقل phone يقبل الاثنين)
+    const raw = String(req.body.email || req.body.phone || '');
+    const email = raw.includes('@') ? normEmail(raw) : null;
+    const phone = email ? (req.body.email && req.body.phone ? normPhone(req.body.phone) : null) : normPhone(raw);
     const name = String(req.body.name || '').trim().slice(0, 60);
-    if (!phone) throw bad('رقم هاتف عراقي غير صالح (07XXXXXXXXX)');
+    if (raw.includes('@') && !email) throw bad('الإيميل غير صالح');
+    if (!email && !phone) throw bad('اكتب رقم هاتف عراقي (07XXXXXXXXX) أو إيميل');
     if (!name || (req.body.password || '').length < 6) throw bad('الاسم وكلمة مرور (6 أحرف على الأقل) مطلوبة');
-    if (await db.one('SELECT id FROM az_users WHERE phone=?', phone)) throw bad('الرقم مسجل مسبقاً — سجّل دخول');
-    const { id } = await db.run('INSERT INTO az_users(phone,name,password_hash,role) VALUES(?,?,?,?)', phone, name, hashPassword(req.body.password), phone === ADMIN_PHONE() ? 'admin' : 'host');
+    if (phone && await db.one('SELECT id FROM az_users WHERE phone=?', phone)) throw bad('الرقم مسجل مسبقاً — سجّل دخول');
+    if (email && await db.one('SELECT id FROM az_users WHERE email=?', email)) throw bad('الإيميل مسجل مسبقاً — سجّل دخول');
+    const admin = (phone && phone === ADMIN_PHONE()) || (email && email === ADMIN_EMAIL());
+    const { id } = await db.run('INSERT INTO az_users(phone,email,name,password_hash,role) VALUES(?,?,?,?,?)', phone, email, name, hashPassword(req.body.password), admin ? 'admin' : 'host');
     const u = await db.one('SELECT * FROM az_users WHERE id=?', id);
     res.json({ token: sign(u), user: userOut(u) });
   }));
   app.post('/api/az/auth/login', wrap(async (req, res) => {
-    const phone = normPhone(req.body.phone);
-    const u = phone && (await db.one('SELECT * FROM az_users WHERE phone=?', phone));
-    if (!u || !verifyPassword(req.body.password || '', u.password_hash)) throw bad('رقم الهاتف أو كلمة المرور غير صحيحة', 401);
+    const raw = String(req.body.email || req.body.phone || '');
+    const email = raw.includes('@') ? normEmail(raw) : null;
+    const phone = email ? null : normPhone(raw);
+    const u = email ? await db.one('SELECT * FROM az_users WHERE email=?', email) : phone && (await db.one('SELECT * FROM az_users WHERE phone=?', phone));
+    if (!u || !verifyPassword(req.body.password || '', u.password_hash)) throw bad('بيانات الدخول أو كلمة المرور غير صحيحة', 401);
     res.json({ token: sign(u), user: userOut(u) });
   }));
   // للتوافق مع الواجهة القديمة

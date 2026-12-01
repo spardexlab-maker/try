@@ -7,7 +7,7 @@ const fs = require('fs');
 
 const SQLITE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS az_users (
-  id INTEGER PRIMARY KEY, phone TEXT UNIQUE NOT NULL, name TEXT NOT NULL, password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'host',
+  id INTEGER PRIMARY KEY, phone TEXT UNIQUE, email TEXT UNIQUE, name TEXT NOT NULL, password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'host',
   created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE TABLE IF NOT EXISTS az_push_tokens (
@@ -56,6 +56,7 @@ function makeSqlite() {
   // ترقيات المخطط لقواعد قديمة
   try { db.exec("ALTER TABLE az_users ADD COLUMN role TEXT NOT NULL DEFAULT 'host'"); } catch {}
   try { db.exec('ALTER TABLE az_payments ADD COLUMN note TEXT'); } catch {}
+  try { db.exec('ALTER TABLE az_users ADD COLUMN email TEXT'); db.exec('CREATE UNIQUE INDEX IF NOT EXISTS az_users_email ON az_users(email)'); } catch {}
   let depth = 0;
   return {
     kind: 'sqlite',
@@ -98,5 +99,40 @@ function makePg(url) {
   return api;
 }
 
-const azdb = process.env.DATABASE_URL ? makePg(process.env.DATABASE_URL) : makeSqlite();
+// Supabase عبر HTTPS (بدون كلمة سر قاعدة البيانات): دالة az_sql بالمفتاح السري فقط
+function makeSupabaseRpc(url, key) {
+  const lit = (v) => {
+    if (v === null || v === undefined) return 'NULL';
+    if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
+    if (typeof v === 'number' && Number.isFinite(v)) return `'${v}'`;
+    return `'${String(v).replace(/\0/g, '').replace(/'/g, "''")}'`;
+  };
+  const bind = (sql, a) => { let i = 0; return sql.replace(/\?/g, () => lit(a[i++])); };
+  const call = async (sql) => {
+    const r = await fetch(`${url}/rest/v1/rpc/az_sql`, {
+      method: 'POST', headers: { apikey: key, ...(key.startsWith('sb_') ? {} : { Authorization: `Bearer ${key}` }), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ q: sql }),
+    });
+    const j = await r.json().catch(() => null);
+    if (!r.ok) { const e = new Error(j?.message || `db ${r.status}`); if (/duplicate key/.test(j?.message || '')) e.code = '23505'; throw e; }
+    return j;
+  };
+  const noId = /into\s+(az_settings|az_push_tokens)\b/i;
+  const api = {
+    kind: 'supabase',
+    async one(sql, ...a) { const rows = await call(bind(sql, a)); return (Array.isArray(rows) ? rows[0] : null) || null; },
+    async all(sql, ...a) { const rows = await call(bind(sql, a)); return Array.isArray(rows) ? rows : []; },
+    async run(sql, ...a) {
+      const isInsert = /^\s*insert/i.test(sql) && !/returning/i.test(sql) && !noId.test(sql);
+      const r = await call(bind(sql, a) + (isInsert ? ' RETURNING id' : ''));
+      return Array.isArray(r) ? { id: r[0]?.id ?? null, changes: r.length } : { id: null, changes: r?.rowCount ?? 0 };
+    },
+    async tx(fn) { return fn(api); }, // كل استعلام ذرّي لوحده
+  };
+  return api;
+}
+const SB_DB_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+const azdb = process.env.DATABASE_URL ? makePg(process.env.DATABASE_URL)
+  : process.env.SUPABASE_URL && SB_DB_KEY ? makeSupabaseRpc(process.env.SUPABASE_URL.replace(/\/$/, ''), SB_DB_KEY)
+  : makeSqlite();
 module.exports = azdb;

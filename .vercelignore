@@ -1,0 +1,6 @@
+mobile
+releases
+dist
+docs
+**/node_modules
+server/data
