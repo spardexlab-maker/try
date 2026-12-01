@@ -61,7 +61,7 @@
 > ⚠️ إشعارات الهاتف ما تشتغل داخل Expo Go على أندرويد. تشتغل بنسخة APK (الخطوة الجاية).
 
 ## 📲 حمّل الـAPK الجاهز
-آخر نسخة (1.2): https://github.com/spardexlab-maker/try/raw/claude/gifted-pascal-l9qvwc/releases/Azima-1.2.apk
+آخر نسخة (1.3): https://github.com/spardexlab-maker/try/raw/claude/gifted-pascal-l9qvwc/releases/Azima-1.3.apk
 تشتغل بوضع التجربة بدون إنترنت. بالإعدادات تقدر تحط رابط خادمك.
 
 ## نسخة APK تنصّبها مباشرة (بدون Expo Go)
