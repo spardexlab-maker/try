@@ -321,12 +321,12 @@ function SettingsTab() {
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const s = ov.data?.settings;
-  const v = f || (s && { single: s.prices.single.price, bundle: s.prices.bundle.price, was: s.prices.bundle.was || '', business: s.prices.business.price, freeRsvpLimit: s.freeRsvpLimit, freeGuests: s.freeGuests, maxGuests: s.maxGuests });
+  const v = f || (s && { single: s.prices.single.price, bundle: s.prices.bundle.price, was: s.prices.bundle.was || '', business: s.prices.business.price, freeRsvpLimit: s.freeRsvpLimit, freeGuests: s.freeGuests, maxGuests: s.maxGuests, luxExtra: s.luxExtra ?? 10000 });
   const set = (k) => (e) => setF({ ...v, [k]: e.target.value.replace(/\D/g, '') });
   const save = async () => {
     setBusy(true);
     try {
-      await api('/az/admin/settings', { method: 'PUT', body: { prices: { single: { price: +v.single }, bundle: { price: +v.bundle, was: +v.was || undefined }, business: { price: +v.business } }, freeRsvpLimit: +v.freeRsvpLimit, freeGuests: +v.freeGuests, maxGuests: +v.maxGuests } });
+      await api('/az/admin/settings', { method: 'PUT', body: { prices: { single: { price: +v.single }, bundle: { price: +v.bundle, was: +v.was || undefined }, business: { price: +v.business } }, freeRsvpLimit: +v.freeRsvpLimit, freeGuests: +v.freeGuests, maxGuests: +v.maxGuests, luxExtra: +v.luxExtra } });
       toast('انحفظت الإعدادات — تطبّقت فوراً على التطبيق والموقع'); setF(null); ov.reload();
     } catch (e) { toast(e.message, 'err'); } finally { setBusy(false); }
   };
@@ -341,6 +341,7 @@ function SettingsTab() {
             <Field label="السعر قبل الخصم (يظهر مشطوب)"><input className="input tabular-nums" inputMode="numeric" value={v.was} onChange={set('was')} /></Field>
           </div>
           <Field label="افتتاح / شركات"><input className="input tabular-nums" inputMode="numeric" value={v.business} onChange={set('business')} /></Field>
+          <Field label="إضافة التصاميم الفاخرة ✦ (0 = بدون إضافة)"><input className="input tabular-nums" inputMode="numeric" value={v.luxExtra} onChange={set('luxExtra')} /></Field>
         </div>
       </Panel>
       <Panel title="حدود النسخة المجانية" sub="كلما قلّت، زاد الدافع للترقية">

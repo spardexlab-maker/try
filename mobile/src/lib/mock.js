@@ -3,6 +3,8 @@
 import { store } from './storage';
 
 const KEY = 'az.demo.db';
+const LUX_EXTRA = 10000;
+const priceOf = (p) => PRICES[p.type].price + (db.events.some((e) => e.package_id === p.id && /^lux-/.test(e.design || '')) ? LUX_EXTRA : 0);
 const PRICES = { single: { name: 'مناسبة واحدة', price: 15000 }, bundle: { name: 'باقة العرس', price: 30000, was: 45000 }, business: { name: 'افتتاح', price: 25000 } };
 const isFree = (id) => { const m = /^p(\d+)-s(\d+)/.exec(id || ''); return m && +m[1] < 4 && +m[2] < 3; };
 const premium = (e) => !isFree(e.design) || !!e.music || !!e.photo_url;
@@ -71,13 +73,13 @@ export async function mockApi(path, method = 'GET', body = {}) {
   await new Promise((ok) => setTimeout(ok, 180)); // إحساس طبيعي بالشبكة
   const m = (re) => re.exec(path);
   let r;
-  if (path === '/az/meta') return { prices: PRICES, freeRsvpLimit: 20, db: 'demo', storage: 'demo', gateways: ['zaincash', 'fib', 'mock'] };
+  if (path === '/az/meta') return { prices: PRICES, luxExtra: LUX_EXTRA, freeRsvpLimit: 20, db: 'demo', storage: 'demo', gateways: ['zaincash', 'fib', 'mock'] };
   if (path === '/az/auth/login' || path === '/az/auth/register') return { token: 'demo', user: db.user, demo: true };
   if (path === '/az/push-token') return { ok: true };
   if (path === '/az/upload') return { url: body.data };
   if (path === '/az/packages' && method === 'GET') {
     simulate(); await save();
-    return [...db.packages].reverse().map((p) => ({ ...p, price: PRICES[p.type].price, events: db.events.filter((e) => e.package_id === p.id).map(eventStats) }));
+    return [...db.packages].reverse().map((p) => ({ ...p, price: priceOf(p), lux: priceOf(p) > PRICES[p.type].price, events: db.events.filter((e) => e.package_id === p.id).map(eventStats) }));
   }
   if (path === '/az/packages' && method === 'POST') {
     const p = { id: db.seq.pkg++, owner_id: 1, type: body.type, title: body.title || 'دعوتي', paid: 0, created_at: now() };
@@ -117,7 +119,7 @@ export async function mockApi(path, method = 'GET', body = {}) {
   if ((r = m(/^\/az\/guests\/(\d+)$/)) && method === 'DELETE') { db.guests = db.guests.filter((g) => g.id !== +r[1]); await save(); return { ok: true }; }
   if ((r = m(/^\/az\/packages\/(\d+)\/checkout$/))) {
     const p = db.packages.find((x) => x.id === +r[1]);
-    const pay = { id: db.seq.pay++, package_id: p.id, amount: PRICES[p.type].price, status: 'success', method: body.method };
+    const pay = { id: db.seq.pay++, package_id: p.id, amount: priceOf(p), status: 'success', method: body.method };
     db.payments.push(pay); p.paid = 1; await save();
     return { paymentId: pay.id, amount: pay.amount, redirectUrl: null, demo: true };
   }

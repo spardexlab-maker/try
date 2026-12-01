@@ -5,6 +5,8 @@ import { MapPin, CalendarPlus, Share2, Printer, Volume2, VolumeX, Minus, Plus, C
 import { designById, fontFor } from './designs';
 import { KINDS, UI, headerText, invitationText, headline, dateParts, timeLabel } from './texts';
 import { Ornament, Divider } from './Ornaments';
+import LuxArt from './LuxArt';
+import { foilCss } from './lux';
 import { playMusic } from './music';
 import { nameFont } from './fonts';
 
@@ -192,15 +194,17 @@ export default function InvitationCard({ inv, mode = 'full', onRsvp, opened: ope
 
   const btnStyle = { border: `1px solid ${p.accent}66`, color: p.text };
   const stagger = (i) => (animate ? { initial: { opacity: 0, y: 24, filter: 'blur(6px)' }, animate: opened ? { opacity: 1, y: 0, filter: 'blur(0px)' } : {}, transition: { delay: 0.3 + i * 0.18, duration: 0.9, ease } } : {});
-  const headStyle = p.dark
+  const headStyle = design.lux
+    ? { backgroundImage: foilCss(design.lux.foil, !!p.dark), WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', filter: p.dark ? 'drop-shadow(0 2px 10px rgba(0,0,0,.35))' : 'drop-shadow(0 1px 0 rgba(255,255,255,.6))' }
+    : p.dark
     ? { backgroundImage: `linear-gradient(180deg, ${p.accent2}, ${p.accent})`, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }
     : { color: p.accent };
 
   const card = (
     <div dir={dir} className={`relative mx-auto w-full overflow-hidden ${mode === 'mini' ? 'rounded-xl' : 'rounded-[1.75rem] shadow-2xl'}`}
       style={{ background: p.card, color: p.text, fontFamily: font, maxWidth: mode === 'mini' ? undefined : 440 }}>
-      <Ornament si={design.si} palette={p} animate={animate && opened} />
-      <div className={`relative z-10 text-center ${mode === 'mini' ? 'px-5 pb-6 pt-10' : 'px-8 pb-10 pt-16 sm:px-10'} ${design.si === 5 ? (mode === 'mini' ? '!px-9' : 'sm:px-16 px-14') : ''} ${design.si === 6 && mode !== 'mini' ? '!pt-24' : ''} ${design.si === 1 ? (mode === 'mini' ? '!pt-16 !px-7' : '!pt-28 !px-12') : ''}`}>
+      {design.lux ? <LuxArt design={design} animate={animate && opened} /> : <Ornament si={design.si} palette={p} animate={animate && opened} />}
+      <div style={design.lux ? { paddingTop: `${design.lux.pad[0] * 100}%`, paddingInline: `${design.lux.pad[1] * 100}%`, paddingBottom: `${design.lux.pad[2] * 100}%` } : undefined} className={`relative z-10 text-center ${mode === 'mini' ? 'px-5 pb-6 pt-10' : 'px-8 pb-10 pt-16 sm:px-10'} ${design.si === 5 ? (mode === 'mini' ? '!px-9' : 'sm:px-16 px-14') : ''} ${design.si === 6 && mode !== 'mini' ? '!pt-24' : ''} ${design.si === 1 ? (mode === 'mini' ? '!pt-16 !px-7' : '!pt-28 !px-12') : ''}`}>
         {inv.guest && (
           <motion.div {...stagger(0)} className="mx-auto mb-4 w-fit rounded-2xl px-5 py-2" style={{ background: p.accent + '1c', border: `1px solid ${p.accent}55` }}>
             <p className="text-lg font-bold" style={{ color: p.accent }}>{({ ar: 'أهلاً وسهلاً', en: 'Dear', ku: 'بەخێربێیت' })[lang]} {inv.guest.name} 🤍</p>

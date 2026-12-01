@@ -6,7 +6,7 @@ import { api } from '../../lib/api';
 import { iqd } from '../../lib/format';
 import { Logo, Aurora, Sheet, Field, Spinner, useAsync, useToast, ease } from '../../ui';
 import InvitationCard from '../../azima/InvitationCard';
-import { DESIGNS, PALETTES, STYLES, designById } from '../../azima/designs';
+import { DESIGNS, PALETTES, STYLES, LUX, designById } from '../../azima/designs';
 import { KINDS, HEADERS, textsFor, fieldsFor, fill } from '../../azima/texts';
 import { MUSIC, playMusic } from '../../azima/music';
 import { NAME_FONTS } from '../../azima/fonts';
@@ -243,10 +243,36 @@ function StepDesign({ s, set, sample }) {
   const [sf, setSf] = useState(null);
   const [freeOnly, setFreeOnly] = useState(false);
   const [limit, setLimit] = useState(24);
+  const [lux, setLux] = useState(() => /^lux-/.test(s.design || ''));
   const list = DESIGNS.filter((d) => (pf === null || d.p === pf) && (sf === null || d.s === sf) && (!freeOnly || d.free));
   return (
     <div>
-      <H t="اختار التصميم" sub={`${DESIGNS.length} تصميم — ${list.length} حسب الفلتر`} />
+      <H t="اختار التصميم" sub={`${DESIGNS.length + LUX.length} تصميم — منها ${LUX.length} فاخر مرسوم يدوياً`} />
+      <div className="mb-5 grid grid-cols-2 gap-2 rounded-2xl bg-white/5 p-1.5">
+        <button onClick={() => setLux(true)} className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-semibold transition ${lux ? 'text-ink-950 shadow-volt' : 'text-volt-200'}`} style={lux ? { background: 'linear-gradient(115deg,#b8902f,#f6e3a0,#c79a3a,#fff4c8,#a07726)' } : undefined}>
+          <Crown size={15} /> المجموعة الفاخرة ({LUX.length})
+        </button>
+        <button onClick={() => setLux(false)} className={`rounded-xl py-2.5 text-sm font-semibold transition ${!lux ? 'bg-white text-ink-950' : 'text-slate-300'}`}>كل التصاميم ({DESIGNS.length})</button>
+      </div>
+      {lux ? (
+        <>
+          <p className="mb-4 text-sm text-slate-400">كل تصميم مرسوم بالكامل بزخارف فويل ذهبي متحركة — بوابة عشتار، تذهيب، قصر الحمراء، كليم كردي، والمزيد.</p>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+            {LUX.map((d) => (
+              <button key={d.id} onClick={() => set({ design: d.id })} className={`group relative overflow-hidden rounded-2xl border-2 text-right transition ${s.design === d.id ? 'border-volt-400 shadow-volt' : 'border-transparent hover:border-volt-400/40'}`}>
+                <div className="pointer-events-none" style={{ background: `linear-gradient(160deg, ${d.palette.bg[0]}, ${d.palette.bg[1]})`, padding: 8 }}>
+                  <InvitationCard inv={{ ...sample, design: d.id, photo_url: null }} mode="mini" />
+                </div>
+                <div className="flex items-center justify-between bg-ink-900 px-2.5 py-1.5 text-[11px]">
+                  <span className="truncate">{d.name}</span>
+                  <span className="shrink-0 rounded-full px-1.5 text-[10px] font-bold text-ink-950" style={{ background: 'linear-gradient(115deg,#b8902f,#f6e3a0,#c79a3a)' }}>فاخر</span>
+                </div>
+                {s.design === d.id && <span className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full bg-volt-400 text-ink-950"><Check size={14} /></span>}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : (<>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <button onClick={() => setPf(null)} className={`rounded-full px-3 py-1.5 text-xs ${pf === null ? 'bg-white text-ink-950' : 'glass'}`}>كل الألوان</button>
         {PALETTES.map((p, i) => (
@@ -275,6 +301,7 @@ function StepDesign({ s, set, sample }) {
         ))}
       </div>
       {limit < list.length && <button onClick={() => setLimit(limit + 24)} className="btn-ghost mx-auto mt-5 flex">عرض المزيد ({list.length - limit})</button>}
+      </>)}
     </div>
   );
 }

@@ -17,7 +17,7 @@ const PRICES = {
 };
 const FREE_RSVP_LIMIT = 20;
 // إعدادات قابلة للتعديل من لوحة الإدارة (الأسعار والحدود) — مع ذاكرة مؤقتة 20 ثانية
-const DEFAULTS = { prices: PRICES, freeRsvpLimit: FREE_RSVP_LIMIT, freeGuests: 20, maxGuests: 1500 };
+const DEFAULTS = { prices: PRICES, freeRsvpLimit: FREE_RSVP_LIMIT, freeGuests: 20, maxGuests: 1500, luxExtra: 10000 };
 let cache = { at: 0, v: null };
 async function cfg() {
   if (cache.v && Date.now() - cache.at < 20000) return cache.v;
@@ -28,6 +28,7 @@ async function cfg() {
       const val = JSON.parse(r.value);
       if (r.key === 'prices') for (const t of Object.keys(v.prices)) if (val[t]?.price > 0) v.prices[t] = { ...v.prices[t], ...val[t] };
       if (['freeRsvpLimit', 'freeGuests', 'maxGuests'].includes(r.key) && Number(val) > 0) v[r.key] = Number(val);
+      if (r.key === 'luxExtra' && Number(val) >= 0) v.luxExtra = Number(val);
     } catch {}
   }
   cache = { at: Date.now(), v };
@@ -38,8 +39,16 @@ const KINDS = ['wedding', 'henna', 'mashya', 'engagement', 'opening', 'graduatio
 const PRESET_MUSIC = ['oud', 'qanun', 'zaffa', 'piano'];
 
 const parseDesign = (id) => { const m = /^p(\d+)-s(\d+)-o(\d+)$/.exec(id || ''); return m ? { p: +m[1], s: +m[2], o: +m[3] } : null; };
+const isLux = (id) => { const m = /^lux-(\d\d)$/.exec(id || ''); return !!m && +m[1] >= 1 && +m[1] <= 24; }; // المجموعة الفاخرة (مدفوعة دائماً)
 const isFreeDesign = (id) => { const d = parseDesign(id); return !!d && d.p < 4 && d.s < 3; };
-const validDesign = (id) => { const d = parseDesign(id); return !!d && d.p < 14 && d.s < 8 && d.o < 2; };
+const validDesign = (id) => { if (isLux(id)) return true; const d = parseDesign(id); return !!d && d.p < 14 && d.s < 8 && d.o < 2; };
+// سعر الباقة = السعر الأساسي + إضافة «فاخر» إذا أي دعوة بيها تصميم فاخر
+async function packagePrice(p, events) {
+  const c = await cfg();
+  const evs = events || await db.all('SELECT design FROM az_events WHERE package_id=?', p.id);
+  const lux = evs.some((e) => isLux(e.design));
+  return { price: c.prices[p.type].price + (lux ? c.luxExtra : 0), lux, luxExtra: lux ? c.luxExtra : 0 };
+}
 const usesPremium = (e) => !isFreeDesign(e.design) || !!e.music || !!e.photo_url;
 
 // ── التخزين: Supabase Storage إذا متوفر، وإلا قرص محلي
@@ -121,7 +130,7 @@ module.exports = function mountAzima(app, { wrap, bad, normPhone, baseUrl }) {
   // للتوافق مع الواجهة القديمة
   app.post('/api/auth/register-host', (req, res, next) => { req.url = '/api/az/auth/register'; next(); });
 
-  app.get('/api/az/meta', wrap(async (req, res) => { const c = await cfg(); res.json({ prices: c.prices, freeRsvpLimit: c.freeRsvpLimit, freeGuests: c.freeGuests, storage: storageMode(), db: db.kind, gateways: Object.entries(gateways).filter(([, g]) => g.enabled()).map(([k]) => k) }); }));
+  app.get('/api/az/meta', wrap(async (req, res) => { const c = await cfg(); res.json({ prices: c.prices, luxExtra: c.luxExtra, freeRsvpLimit: c.freeRsvpLimit, freeGuests: c.freeGuests, storage: storageMode(), db: db.kind, gateways: Object.entries(gateways).filter(([, g]) => g.enabled()).map(([k]) => k) }); }));
 
   // ───── صفحة الدعوة العامة ─────
   const publicEvent = async (slug) => {
@@ -208,7 +217,7 @@ module.exports = function mountAzima(app, { wrap, bad, normPhone, baseUrl }) {
         (SELECT COUNT(*) FROM az_guests g WHERE g.event_id=e.id) AS invited,
         (SELECT COUNT(*) FROM az_guests g WHERE g.event_id=e.id AND g.opened_at IS NOT NULL) AS opened
         FROM az_events e WHERE package_id=? ORDER BY id`, p.id);
-      out.push({ ...p, price: (await cfg()).prices[p.type].price, events: events.map((e) => ({ ...e, rsvp: !!e.rsvp, fields: JSON.parse(e.fields), needsPayment: !p.paid && usesPremium(e) })) });
+      out.push({ ...p, ...(await packagePrice(p, events)), events: events.map((e) => ({ ...e, rsvp: !!e.rsvp, fields: JSON.parse(e.fields), needsPayment: !p.paid && usesPremium(e) })) });
     }
     res.json(out);
   }));
@@ -308,7 +317,7 @@ module.exports = function mountAzima(app, { wrap, bad, normPhone, baseUrl }) {
     const g = gateways[req.body.method];
     if (!g || !g.enabled()) throw bad('طريقة الدفع غير متاحة حالياً');
     const P = (await cfg()).prices;
-    const amount = P[p.type].price;
+    const { price: amount } = await packagePrice(p);
     const { id: payId } = await db.run('INSERT INTO az_payments(package_id,amount,method) VALUES(?,?,?)', p.id, amount, req.body.method);
     try {
       const r = await g.create({ amount, orderId: `AZ-${payId}`, description: `Azima ${P[p.type].name}` });
@@ -411,10 +420,11 @@ module.exports = function mountAzima(app, { wrap, bad, normPhone, baseUrl }) {
     const k = await db.one('SELECT * FROM az_packages WHERE id=?', req.params.id);
     if (!k) throw bad('غير موجود', 404);
     const paid = req.body.paid === false ? 0 : 1;
+    const def = (await packagePrice(k)).price;
     await db.tx(async (t) => {
       await t.run('UPDATE az_packages SET paid=? WHERE id=?', paid, k.id);
       if (paid && !k.paid) {
-        const amount = Number(req.body.amount) >= 0 && req.body.amount !== undefined ? Number(req.body.amount) : (await cfg()).prices[k.type].price;
+        const amount = Number(req.body.amount) >= 0 && req.body.amount !== undefined ? Number(req.body.amount) : def;
         await t.run("INSERT INTO az_payments(package_id,amount,method,status,note) VALUES(?,?,'manual','success',?)", k.id, amount, String(req.body.note || 'تفعيل يدوي من الإدارة').slice(0, 200));
       }
     });
@@ -430,6 +440,7 @@ module.exports = function mountAzima(app, { wrap, bad, normPhone, baseUrl }) {
       await put('prices', pr);
     }
     for (const k of ['freeRsvpLimit', 'freeGuests', 'maxGuests']) if (Number(b[k]) > 0) await put(k, Math.round(Number(b[k])));
+    if (b.luxExtra !== undefined && Number(b.luxExtra) >= 0 && Number(b.luxExtra) <= 10000000) await put('luxExtra', Math.round(Number(b.luxExtra)));
     cache.v = null;
     res.json(await cfg());
   }));

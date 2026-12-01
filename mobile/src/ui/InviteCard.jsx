@@ -6,9 +6,10 @@ import { designById } from '../shared/designs';
 import { KINDS, headerText, invitationText, headline } from '../shared/texts';
 import { F } from './theme';
 import { nameFont } from '../shared/fonts';
+import LuxArt from './LuxArt';
 
 const STYLE_FONT = [F.display, F.amiri, F.messiri, F.kufi, F.headM, F.amiri, F.display, F.messiri];
-const fontFor = (si, lang) => (lang === 'en' ? 'serif' : lang === 'ku' ? F.body : STYLE_FONT[si]);
+const fontFor = (si, lang) => (lang === 'en' ? 'serif' : lang === 'ku' ? F.body : STYLE_FONT[si] || F.amiri);
 
 function Corner({ c, rot, pos, size }) {
   return (
@@ -163,12 +164,12 @@ function InviteCard({ inv, width = 160, showText = true }) {
   const head = headline(inv) || 'الأسماء';
   const nf = nameFont(inv.fields?.font);
   const body = showText ? invitationText(inv) : '';
-  const padX = d.si === 5 ? width * 0.2 : d.si === 1 ? width * 0.15 : width * 0.12;
-  const padTop = d.si === 1 ? width * 0.32 : d.si === 6 ? width * 0.26 : width * 0.16;
+  const padX = d.lux ? width * d.lux.pad[1] : d.si === 5 ? width * 0.2 : d.si === 1 ? width * 0.15 : width * 0.12;
+  const padTop = d.lux ? width * d.lux.pad[0] : d.si === 1 ? width * 0.32 : d.si === 6 ? width * 0.26 : width * 0.16;
   const dir = lang === 'en' ? 'ltr' : 'rtl';
   return (
     <View style={{ width, height: h, backgroundColor: p.card, borderRadius: 14 * k + 4, overflow: 'hidden' }}>
-      <Ornament si={d.si} p={p} w={width} h={h} />
+      {d.lux ? <LuxArt design={d} w={width} h={h} /> : <Ornament si={d.si} p={p} w={width} h={h} />}
       <View style={{ paddingTop: padTop, paddingHorizontal: padX, alignItems: 'center', direction: dir }}>
         {inv.audience && inv.audience !== 'all' && (
           <Text style={{ fontFamily: F.bodyM, fontSize: 10 * k + 2, color: p.accent, backgroundColor: p.accent + '22', paddingHorizontal: 8 * k + 2, borderRadius: 20, overflow: 'hidden', marginBottom: 4 }}>

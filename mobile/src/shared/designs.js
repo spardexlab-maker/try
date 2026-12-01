@@ -1,4 +1,5 @@
 // نظام تصاميم «عزيمة»: 14 لون × 8 أنماط زخرفة × 2 فتحة متحركة = 224 تصميم
+// + المجموعة الفاخرة: 24 تصميم مرسوم يدوياً (lux.js)
 // المجاني: أول 4 ألوان × أول 3 أنماط × الفتحتين = 24 (نفس القاعدة بالخادم)
 
 export const PALETTES = [
@@ -36,7 +37,13 @@ PALETTES.forEach((p, pi) => STYLES.forEach((s, si) => OPENINGS.forEach((o, oi) =
   DESIGNS.push({ id: `p${pi}-s${si}-o${oi}`, p: pi, s: si, o: oi, name: `${p.name} · ${s.name}`, opening: o, free: pi < 4 && si < 3 });
 })));
 
+import { LUX, luxById } from './lux';
+export { LUX };
+
+// التصاميم الفاخرة (24) — مدفوعة دائماً
 export function designById(id) {
+  const lx = luxById(id);
+  if (lx) return { id, palette: { ...lx.palette, name: 'فاخر' }, style: { name: lx.name, font: '"Amiri", serif' }, si: -1, pi: -1, opening: lx.opening, free: false, lux: lx };
   const m = /^p(\d+)-s(\d+)-o(\d+)$/.exec(id || '') || [0, 0, 0, 0];
   const p = PALETTES[+m[1]] || PALETTES[0];
   const s = STYLES[+m[2]] || STYLES[0];

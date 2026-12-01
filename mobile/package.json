@@ -48,7 +48,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "export:web": "expo export --platform web",
-    "sync-shared": "cp ../web/src/azima/designs.js ../web/src/azima/texts.js ../web/src/azima/fonts.js src/shared/"
+    "sync-shared": "cp ../web/src/azima/designs.js ../web/src/azima/texts.js ../web/src/azima/fonts.js ../web/src/azima/lux.js src/shared/"
   },
   "private": true
 }

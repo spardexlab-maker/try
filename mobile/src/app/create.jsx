@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Screen, T, Card, Press, Chip, Field, Rise, Sheet, GoldButton, GhostButton, haptic, useToast } from '../ui/kit';
 import { C, F, goldGrad } from '../ui/theme';
 import InviteCard from '../ui/InviteCard';
-import { DESIGNS, PALETTES, STYLES, designById } from '../shared/designs';
+import { DESIGNS, PALETTES, STYLES, LUX, OPENINGS, designById } from '../shared/designs';
 import { KINDS, HEADERS, textsFor, fieldsFor, fill, dateParts, timeLabel } from '../shared/texts';
 import { api, fileToDataUrl, apiBase } from '../lib/api';
 import { iqd } from '../lib/format';
@@ -122,7 +122,7 @@ export default function Create() {
       <LinearGradient colors={['rgba(8,8,12,0)', 'rgba(8,8,12,0.96)', '#08080c']} style={[st.bottom, { paddingBottom: ins.bottom + 14 }]} pointerEvents="box-none">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ flex: 1 }}>
-            {premium ? <T v="small" style={{ color: C.gold2 }}>✦ مميزة · {iqd(type?.price || 15000)}</T> : <T v="small" style={{ color: C.mint }}>مجانية</T>}
+            {premium ? <T v="small" style={{ color: C.gold2 }}>✦ مميزة · {iqd((type?.price || 15000) + (d.lux ? 10000 : 0))}</T> : <T v="small" style={{ color: C.mint }}>مجانية</T>}
           </View>
           <GoldButton title={step === STEPS.length - 1 ? (editing ? 'احفظ' : 'احفظ الدعوة') : 'التالي'} onPress={next} loading={busy} style={{ minWidth: 170 }}
             icon={step === STEPS.length - 1 ? <Feather name="check" size={18} color="#1a1408" /> : <Feather name="arrow-left" size={18} color="#1a1408" />} />
@@ -191,12 +191,23 @@ function StepDesign({ s, set, sample }) {
   const [pf, setPf] = useState(null);
   const [sf, setSf] = useState(null);
   const [freeOnly, setFreeOnly] = useState(false);
-  const list = useMemo(() => DESIGNS.filter((d) => (pf === null || d.p === pf) && (sf === null || d.s === sf) && (!freeOnly || d.free)), [pf, sf, freeOnly]);
+  const [lux, setLux] = useState(() => /^lux-/.test(s.design || ''));
+  const list = useMemo(() => (lux ? LUX : DESIGNS.filter((d) => (pf === null || d.p === pf) && (sf === null || d.s === sf) && (!freeOnly || d.free))), [lux, pf, sf, freeOnly]);
   const cardW = (Math.min(width, 520) - 20 * 2 - 14) / 2;
   const inv = useMemo(() => ({ ...sample, photo_url: null, fields: { ...sample.fields, groom: sample.fields.groom || 'العريس', bride: sample.fields.bride || 'العروس' } }), [sample.kind, sample.lang, sample.header, sample.text_id, sample.fields.groom, sample.fields.bride]);
   const header = (
     <View style={{ paddingBottom: 10 }}>
-      <H t="اختار التصميم" sub={`${DESIGNS.length} تصميم · ${list.length} حسب الفلتر`} />
+      <H t="اختار التصميم" sub={`${DESIGNS.length + LUX.length} تصميم · منها ${LUX.length} فاخر مرسوم يدوياً`} />
+      <View style={st.luxTabs}>
+        <Press onPress={() => setLux(true)} style={[st.luxTab, { overflow: 'hidden' }]}>
+          {lux && <LinearGradient colors={['#b8902f', '#f6e3a0', '#c79a3a', '#fff4c8', '#a07726']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
+          <T style={{ fontFamily: F.head, fontSize: 13, color: lux ? '#1a1408' : C.gold2 }}>✦ الفاخرة ({LUX.length})</T>
+        </Press>
+        <Press onPress={() => setLux(false)} style={[st.luxTab, !lux && { backgroundColor: '#fff' }]}>
+          <T style={{ fontFamily: F.head, fontSize: 13, color: !lux ? '#1a1408' : C.muted }}>كل التصاميم ({DESIGNS.length})</T>
+        </Press>
+      </View>
+      {lux ? <T v="small" style={{ marginTop: 6 }}>مرسومة بالكامل بزخارف فويل — بوابة عشتار، تذهيب، كليم كردي، ليالي بغداد…</T> : (<>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 4 }}>
         <Chip label="كل الألوان" active={pf === null} onPress={() => setPf(null)} />
         {PALETTES.map((p, i) => (
@@ -210,19 +221,20 @@ function StepDesign({ s, set, sample }) {
         {STYLES.map((x, i) => <Chip key={x.name} label={x.name} active={sf === i} onPress={() => setSf(i)} />)}
         <Chip label="المجانية فقط" active={freeOnly} onPress={() => setFreeOnly(!freeOnly)} color={C.mint} />
       </ScrollView>
+      </>)}
     </View>
   );
   return (
-    <FlatList data={list} key="grid" numColumns={2} keyExtractor={(d) => d.id} ListHeaderComponent={header}
+    <FlatList data={list} key={lux ? 'lux' : 'grid'} numColumns={2} keyExtractor={(d) => d.id} ListHeaderComponent={header}
       contentContainerStyle={{ padding: 20, paddingBottom: 150 }} columnWrapperStyle={{ gap: 14 }} initialNumToRender={6} windowSize={5} removeClippedSubviews
       renderItem={({ item: d }) => (
         <Press onPress={() => set({ design: d.id })} style={[st.dCard, { width: cardW }, s.design === d.id && st.dCardOn]}>
-          <View style={{ backgroundColor: PALETTES[d.p].bg[1], padding: 6, alignItems: 'center' }}><InviteCard inv={{ ...inv, design: d.id }} width={cardW - 12} /></View>
+          <View style={{ backgroundColor: d.palette ? d.palette.bg[1] : PALETTES[d.p].bg[1], padding: 6, alignItems: 'center' }}><InviteCard inv={{ ...inv, design: d.id }} width={cardW - 12} /></View>
           <View style={st.dFoot}>
             <T v="small" numberOfLines={1} style={{ color: C.text, flex: 1 }}>{d.name}</T>
-            {d.free ? <T v="small" style={{ color: C.mint }}>مجاني</T> : <Feather name="star" size={13} color={C.gold} />}
+            {d.palette ? <T v="small" style={{ color: C.gold2 }}>✦ فاخر</T> : d.free ? <T v="small" style={{ color: C.mint }}>مجاني</T> : <Feather name="star" size={13} color={C.gold} />}
           </View>
-          <View style={st.openTag}><T style={{ fontFamily: F.body, fontSize: 10, color: '#fff' }}>{d.opening}</T></View>
+          <View style={st.openTag}><T style={{ fontFamily: F.body, fontSize: 10, color: '#fff' }}>{d.palette ? OPENINGS[d.opening] : d.opening}</T></View>
           {s.design === d.id && <View style={[st.tick, { top: 8, right: 8 }]}><Feather name="check" size={13} color="#1a1408" /></View>}
         </Press>
       )} />
@@ -438,7 +450,7 @@ function StepReview({ s, sample, premium, type, editing, onPreview }) {
       {!editing && (
         <Card glow={premium} style={{ marginTop: 14 }}>
           {premium
-            ? <><T v="h3" gold>✦ دعوة مميزة — {iqd(type?.price)}</T><T v="small">تحفظها هسه وتفعّلها بزين كاش أو FIB من صفحة دعواتك</T></>
+            ? <><T v="h3" gold>✦ دعوة مميزة — {iqd((type?.price || 15000) + (designById(s.design).lux ? 10000 : 0))}</T><T v="small">تحفظها هسه وتفعّلها بزين كاش أو FIB من صفحة دعواتك</T></>
             : <><T v="h3" style={{ color: C.mint }}>مجانية 🎁</T><T v="small">تأكيد حضور حتى 20 ضيف — تگدر ترقيها بأي وقت</T></>}
         </Card>
       )}
@@ -448,6 +460,8 @@ function StepReview({ s, sample, premium, type, editing, onPreview }) {
 const Row = ({ k, v }) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}><T muted>{k}</T><T style={{ fontFamily: F.bodyB, flexShrink: 1 }}>{v}</T></View>;
 
 const st = StyleSheet.create({
+  luxTabs: { flexDirection: 'row', gap: 6, padding: 5, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.06)', marginBottom: 4 },
+  luxTab: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 11, borderRadius: 12 },
   top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 12 },
   iconBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
   track: { height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.08)', marginTop: 6, overflow: 'hidden' },

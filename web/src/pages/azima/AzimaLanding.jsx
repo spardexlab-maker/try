@@ -4,10 +4,10 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, Check, Palette, Users, Music, Languages, MapPin, Printer, Crown } from 'lucide-react';
 import { Reveal, AnimatedNumber, ease } from '../../ui';
 import InvitationCard from '../../azima/InvitationCard';
-import { DESIGNS, PALETTES } from '../../azima/designs';
+import { designById } from '../../azima/designs';
 
 const SAMPLE = { kind: 'wedding', audience: 'all', lang: 'ar', header: 'rum21', text_id: 'w2', fields: { groom: 'علي', bride: 'زهراء', date: '2027-04-15', time: '19:30', venue: 'قاعة الماسة', address: 'بغداد — المنصور' }, rsvp: false };
-const SHOWCASE = ['p0-s6-o0', 'p2-s2-o0', 'p3-s1-o1', 'p8-s3-o0', 'p5-s0-o1', 'p9-s5-o0', 'p11-s7-o0', 'p1-s4-o1'];
+const SHOWCASE = ['lux-02', 'lux-01', 'lux-03', 'lux-06', 'lux-14', 'lux-15', 'lux-08', 'lux-17'];
 
 function Envelope() {
   // ظرف يفتح ويطلع منه الكارت — حركة الواجهة الرئيسية
@@ -69,12 +69,13 @@ export default function AzimaLanding() {
 
       <section id="designs" className="mx-auto max-w-6xl px-4 py-14">
         <Reveal><h2 className="text-center font-display text-3xl font-bold sm:text-4xl">تصاميم تخلّي الضيف <span className="text-volt-300">يحفظ الدعوة</span></h2></Reveal>
+        <Reveal><p className="mx-auto mt-3 max-w-xl text-center text-slate-400">248 تصميم، منها 24 فاخر مرسوم بالكامل بفويل ذهبي متحرك: بوابة عشتار، تذهيب، كليم كردي، ليالي بغداد…</p></Reveal>
         <div className="mt-10 grid items-center gap-8 md:grid-cols-[1fr_380px]">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {SHOWCASE.map((id, k) => {
-              const d = DESIGNS.find((x) => x.id === id);
+              const d = designById(id);
               return (
-                <button key={id} onClick={() => setI(k)} className={`overflow-hidden rounded-2xl border-2 p-2 transition ${i === k ? 'border-volt-400' : 'border-transparent opacity-70 hover:opacity-100'}`} style={{ background: `linear-gradient(160deg,${PALETTES[d.p].bg[0]},${PALETTES[d.p].bg[1]})` }}>
+                <button key={id} onClick={() => setI(k)} className={`overflow-hidden rounded-2xl border-2 p-2 transition ${i === k ? 'border-volt-400' : 'border-transparent opacity-70 hover:opacity-100'}`} style={{ background: `linear-gradient(160deg,${d.palette.bg[0]},${d.palette.bg[1]})` }}>
                   <InvitationCard inv={{ ...SAMPLE, design: id }} mode="mini" />
                 </button>
               );

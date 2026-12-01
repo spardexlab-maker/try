@@ -43,3 +43,17 @@ test('admin dashboard', async () => {
   await call(`/az/admin/packages/${pk.data.id}/activate`, { method: 'POST', token: A, body: { paid: false } });
   assert.equal((await call('/az/admin/packages?status=unpaid', { token: A })).data.length, 1);
 });
+
+test('luxury designs: accepted, paid-only, surcharge applied', async () => {
+  const h = (await call('/az/auth/register', { method: 'POST', body: { name: 'فاخر', phone: '07700000009', password: 'secret1' } })).data.token;
+  const admin = (await call('/az/auth/login', { method: 'POST', body: { phone: '07700000001', password: 'secret1' } })).data.token;
+  assert.equal((await call('/az/packages', { method: 'POST', token: h, body: { type: 'single', events: [{ kind: 'wedding', design: 'lux-99' }] } })).status, 400);
+  const pk = await call('/az/packages', { method: 'POST', token: h, body: { type: 'single', title: 'فخم', events: [{ kind: 'wedding', design: 'lux-02', fields: { groom: 'أ' } }] } });
+  assert.equal(pk.status, 200);
+  const mine = (await call('/az/packages', { token: h })).data[0];
+  const base = (await call('/az/meta')).data;
+  assert.equal(mine.lux, true); assert.equal(mine.price, base.prices.single.price + base.luxExtra);
+  assert.equal(mine.events[0].needsPayment, true);
+  await call('/az/admin/settings', { method: 'PUT', token: admin, body: { luxExtra: 5000 } });
+  assert.equal((await call('/az/packages', { token: h })).data[0].price, base.prices.single.price + 5000);
+});

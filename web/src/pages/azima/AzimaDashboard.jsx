@@ -103,7 +103,7 @@ export default function AzimaDashboard() {
 
       <GuestsSheet ev={guests} onClose={() => setGuests(null)} />
       <InviteListSheet ev={invites} onClose={() => { setInvites(null); pk.reload(); }} />
-      <Sheet open={!!pay} onClose={() => setPay(null)} title={pay ? `تفعيل «${pay.title}» — ${iqd(pay.price)}` : ''}>
+      <Sheet open={!!pay} onClose={() => setPay(null)} title={pay ? `تفعيل «${pay.title}» — ${iqd(pay.price)}${pay.lux ? ' (يشمل التصميم الفاخر)' : ''}` : ''}>
         {pay && <PayFlow gateways={gw.data?.gateways || []} feeNote={false} start={(method) => api(`/az/packages/${pay.id}/checkout`, { method: 'POST', body: { method } })} />}
       </Sheet>
     </div>
