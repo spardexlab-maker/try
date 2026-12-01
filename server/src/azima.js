@@ -239,7 +239,9 @@ module.exports = function mountAzima(app, { wrap, bad, normPhone, baseUrl }) {
     if (!events.length) throw bad('أضف مناسبة واحدة على الأقل');
     const clean = events.map(cleanEvent);
     const id = await db.tx(async (t) => {
-      const { id: pid } = await t.run('INSERT INTO az_packages(owner_id,type,title) VALUES(?,?,?)', req.user.id, type, String(req.body.title || 'دعوتي').slice(0, 80));
+      // حساب «مفتوح بالكامل» (comp): كل دعواته مفعّلة تلقائياً بدون دفع
+      const comp = (await t.one('SELECT comp FROM az_users WHERE id=?', req.user.id))?.comp ? 1 : 0;
+      const { id: pid } = await t.run('INSERT INTO az_packages(owner_id,type,title,paid) VALUES(?,?,?,?)', req.user.id, type, String(req.body.title || 'دعوتي').slice(0, 80), comp);
       for (const e of clean) {
         await t.run(`INSERT INTO az_events(package_id,slug,kind,audience,lang,design,header,text_id,custom_text,fields,photo_url,music,rsvp) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
           pid, await slugGen(), e.kind, e.audience, e.lang, e.design, e.header, e.text_id, e.custom_text, e.fields, e.photo_url, e.music, e.rsvp);
@@ -408,11 +410,11 @@ module.exports = function mountAzima(app, { wrap, bad, normPhone, baseUrl }) {
   }));
   A.get('/users', wrap(async (req, res) => {
     const q = `%${String(req.query.q || '').trim()}%`;
-    res.json(await db.all(`SELECT u.id, u.name, u.phone, u.role, u.created_at,
+    res.json(await db.all(`SELECT u.id, u.name, u.phone, u.email, u.role, u.comp, u.created_at,
       (SELECT COUNT(*) FROM az_packages k WHERE k.owner_id=u.id) AS packages,
       (SELECT COUNT(*) FROM az_packages k WHERE k.owner_id=u.id AND k.paid=1) AS paid,
       (SELECT COALESCE(SUM(p.amount),0) FROM az_payments p JOIN az_packages k ON k.id=p.package_id WHERE k.owner_id=u.id AND p.status='success') AS spent
-      FROM az_users u WHERE u.name LIKE ? OR u.phone LIKE ? ORDER BY u.id DESC LIMIT 200`, q, q));
+      FROM az_users u WHERE u.name LIKE ? OR u.phone LIKE ? OR u.email LIKE ? ORDER BY u.id DESC LIMIT 200`, q, q, q));
   }));
   A.get('/packages', wrap(async (req, res) => {
     const q = `%${String(req.query.q || '').trim()}%`;
@@ -459,6 +461,12 @@ module.exports = function mountAzima(app, { wrap, bad, normPhone, baseUrl }) {
     if (Number(req.params.id) === req.user.id) throw bad('ما تگدر تغيّر دورك بنفسك');
     await db.run('UPDATE az_users SET role=? WHERE id=?', req.body.role === 'admin' ? 'admin' : 'host', req.params.id);
     res.json({ ok: true });
+  }));
+  A.post('/users/:id/comp', wrap(async (req, res) => {
+    const comp = req.body.comp ? 1 : 0;
+    await db.run('UPDATE az_users SET comp=? WHERE id=?', comp, req.params.id);
+    if (comp) await db.run('UPDATE az_packages SET paid=1 WHERE owner_id=?', req.params.id);
+    res.json({ ok: true, comp });
   }));
   app.use('/api/az/admin', A);
 

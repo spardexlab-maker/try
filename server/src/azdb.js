@@ -56,6 +56,7 @@ function makeSqlite() {
   // ترقيات المخطط لقواعد قديمة
   try { db.exec("ALTER TABLE az_users ADD COLUMN role TEXT NOT NULL DEFAULT 'host'"); } catch {}
   try { db.exec('ALTER TABLE az_payments ADD COLUMN note TEXT'); } catch {}
+  try { db.exec('ALTER TABLE az_users ADD COLUMN comp INTEGER NOT NULL DEFAULT 0'); } catch {}
   try { db.exec('ALTER TABLE az_users ADD COLUMN email TEXT'); db.exec('CREATE UNIQUE INDEX IF NOT EXISTS az_users_email ON az_users(email)'); } catch {}
   let depth = 0;
   return {

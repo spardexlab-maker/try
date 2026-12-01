@@ -287,6 +287,10 @@ function UsersTab() {
     if (!confirm(u.role === 'admin' ? `سحب صلاحية الإدارة من ${u.name}؟` : `إعطاء ${u.name} صلاحية الإدارة؟`)) return;
     try { await api(`/az/admin/users/${u.id}/role`, { method: 'POST', body: { role: u.role === 'admin' ? 'host' : 'admin' } }); list.reload(); } catch (e) { toast(e.message, 'err'); }
   };
+  const comp = async (u) => {
+    if (!confirm(u.comp ? `إلغاء الفتح الكامل لحساب ${u.name}؟` : `فتح كل الميزات لحساب ${u.name} مجاناً؟ (كل دعواته تتفعّل تلقائياً)`)) return;
+    try { await api(`/az/admin/users/${u.id}/comp`, { method: 'POST', body: { comp: !u.comp } }); list.reload(); toast(u.comp ? 'رجع حساب عادي' : 'انفتح الحساب بالكامل ✦'); } catch (e) { toast(e.message, 'err'); }
+  };
   const total = useMemo(() => (list.data || []).reduce((s, u) => s + Number(u.spent || 0), 0), [list.data]);
   return (
     <div>
@@ -296,16 +300,19 @@ function UsersTab() {
       </div>
       <div className="overflow-x-auto rounded-3xl border border-white/[0.08] bg-white/[0.035]">
         <table className="w-full min-w-[640px] text-sm">
-          <thead><tr className="text-right text-xs text-slate-500"><th className="p-4">المستخدم</th><th>الهاتف</th><th>دعوات</th><th>مدفوعة</th><th>صرف</th><th>انضم</th><th></th></tr></thead>
+          <thead><tr className="text-right text-xs text-slate-500"><th className="p-4">المستخدم</th><th>الهاتف / الإيميل</th><th>دعوات</th><th>مدفوعة</th><th>صرف</th><th>انضم</th><th></th></tr></thead>
           <tbody>
             {list.data?.map((u) => (
               <tr key={u.id} className="border-t border-white/5 hover:bg-white/[0.03]">
-                <td className="p-4"><div className="flex items-center gap-3"><div className="grid h-9 w-9 place-items-center rounded-full bg-volt-400/15 font-bold text-volt-200">{u.name.trim()[0]}</div><span className="font-semibold">{u.name}</span>{u.role === 'admin' && <span className="chip bg-volt-400/15 text-volt-200"><ShieldCheck size={11} /> مدير</span>}</div></td>
-                <td dir="ltr" className="text-right tabular-nums text-slate-300">{'0' + String(u.phone).replace(/^964/, '')}</td>
+                <td className="p-4"><div className="flex items-center gap-3"><div className="grid h-9 w-9 place-items-center rounded-full bg-volt-400/15 font-bold text-volt-200">{u.name.trim()[0]}</div><span className="font-semibold">{u.name}</span>{u.role === 'admin' && <span className="chip bg-volt-400/15 text-volt-200"><ShieldCheck size={11} /> مدير</span>}{!!u.comp && <span className="chip bg-mint-400/15 text-mint-300">✦ مفتوح بالكامل</span>}</div></td>
+                <td dir="ltr" className="text-right tabular-nums text-slate-300">{u.phone ? '0' + String(u.phone).replace(/^964/, '') : u.email}</td>
                 <td className="tabular-nums">{u.packages}</td><td className="tabular-nums">{u.paid}</td>
                 <td className="font-semibold tabular-nums text-volt-200">{Number(u.spent) ? iqd(u.spent) : '—'}</td>
                 <td className="text-xs text-slate-500">{timeAgo(String(u.created_at))}</td>
-                <td>{u.id !== me?.id && <button onClick={() => role(u)} className="text-xs text-slate-500 hover:text-volt-200">{u.role === 'admin' ? 'سحب الإدارة' : 'جعله مدير'}</button>}</td>
+                <td className="space-x-3 space-x-reverse whitespace-nowrap pl-4">
+                  <button onClick={() => comp(u)} className={`text-xs ${u.comp ? 'text-mint-300' : 'text-slate-500'} hover:text-mint-200`}>{u.comp ? 'إلغاء الفتح' : 'فتح كل الميزات'}</button>
+                  {u.id !== me?.id && <button onClick={() => role(u)} className="text-xs text-slate-500 hover:text-volt-200">{u.role === 'admin' ? 'سحب الإدارة' : 'جعله مدير'}</button>}
+                </td>
               </tr>
             ))}
           </tbody>
