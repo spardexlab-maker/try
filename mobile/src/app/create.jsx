@@ -10,6 +10,9 @@ import { Screen, T, Card, Press, Chip, Field, Rise, Sheet, GoldButton, GhostButt
 import { C, F, goldGrad } from '../ui/theme';
 import InviteCard from '../ui/InviteCard';
 import { DESIGNS, PALETTES, STYLES, LUX, OPENINGS, designById } from '../shared/designs';
+import { TRACKS } from '../shared/tracks';
+import { TRACK_ASSETS } from '../lib/trackAssets';
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { KINDS, HEADERS, textsFor, fieldsFor, fill, dateParts, timeLabel } from '../shared/texts';
 import { api, fileToDataUrl, apiBase } from '../lib/api';
 import { iqd } from '../lib/format';
@@ -24,7 +27,7 @@ const TYPES = [
 ];
 const SINGLE_KINDS = ['wedding', 'henna', 'mashya', 'engagement', 'graduation', 'birthday', 'aqiqa', 'other'];
 const STEPS = ['المناسبة', 'اللغة', 'التصميم', 'النص', 'التفاصيل', 'الإضافات', 'جاهزة'];
-const MUSIC = [['', 'بدون موسيقى', 'volume-x'], ['oud', 'عود هادئ', 'music'], ['qanun', 'قانون فرح', 'music'], ['zaffa', 'دفوف زفّة', 'disc'], ['piano', 'بيانو ناعم', 'music']];
+const MUSIC = [['', 'بدون موسيقى', 'volume-x'], ...TRACKS.map(([k, t, c]) => [k, t, c === 'oriental' ? 'disc' : 'music']), ['oud', 'عود مولّد', 'music'], ['qanun', 'قانون مولّد', 'music'], ['zaffa', 'دفوف مولّدة', 'disc'], ['piano', 'بيانو مولّد', 'music']];
 const AUD_LABEL = { all: 'الكل', men: 'الرجال', women: 'النساء' };
 const initial = { type: 'bundle', kind: 'wedding', split: false, lang: 'ar', design: 'p0-s0-o0', header: 'bism', texts: {}, custom: {}, fields: {}, ev: {}, photo_url: null, music: '', rsvp: true };
 
@@ -395,6 +398,14 @@ function StepExtras({ s, set }) {
     if (!r.canceled) { const a = r.assets[0]; if (a.size > 8e6) return toast('الملف أكبر من 8 ميغا', 'err'); upload(a.uri, a.mimeType || 'audio/mpeg', 'music'); }
   };
   const customMusic = s.music && !MUSIC.some(([k]) => k === s.music);
+  const player = useAudioPlayer(null);
+  const status = useAudioPlayerStatus(player);
+  const [playing, setPlaying] = useState(null);
+  useEffect(() => () => { try { player.pause(); } catch {} }, []);
+  const listen = (k) => {
+    if (playing === k && status.playing) { player.pause(); setPlaying(null); return; }
+    player.replace(TRACK_ASSETS[k]); player.loop = true; player.seekTo(0); player.play(); setPlaying(k);
+  };
   return (
     <>
       <H t="الإضافات" sub="كلها اختيارية" />
@@ -414,12 +425,13 @@ function StepExtras({ s, set }) {
         <View style={{ gap: 8 }}>
           {MUSIC.map(([k, t, icon]) => (
             <Option key={k} active={s.music === k} onPress={() => set({ music: k })} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>
-              <Feather name={icon} size={18} color={C.gold} /><T>{t}</T>
+              <Feather name={icon} size={18} color={C.gold} /><T style={{ flex: 1 }}>{t}</T>
+              {TRACK_ASSETS[k] && <Press onPress={() => listen(k)} style={st.playBtn}><Feather name={playing === k && status.playing ? 'pause' : 'play'} size={15} color="#1a1408" /></Press>}
             </Option>
           ))}
           <Press onPress={pickAudio} style={st.drop}>{busy === 'music' ? <ActivityIndicator color={C.gold} /> : <><Feather name="upload" size={20} color={C.gold} /><T muted>{customMusic ? '✅ زفّتك الخاصة مرفوعة — اضغط للتبديل' : 'ارفع زفّة أو صوت خاص (MP3)'}</T></>}</Press>
         </View>
-        <T v="small" style={{ marginTop: 10 }}>اسمع الموسيقى من زر المعاينة 👁 فوق</T>
+        <T v="small" style={{ marginTop: 10 }}>▶︎ اسمع أي مقطع قبل ما تختاره — تسجيلات حقيقية لعازفين وأوركسترا</T>
       </Card>
       <Card style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ flex: 1 }}><T v="h3">تأكيد الحضور</T><T v="small">الضيف يكتب «ويّاي 3» — وانت يوصلك إشعار والعداد يزيد</T></View>
@@ -460,6 +472,7 @@ function StepReview({ s, sample, premium, type, editing, onPreview }) {
 const Row = ({ k, v }) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}><T muted>{k}</T><T style={{ fontFamily: F.bodyB, flexShrink: 1 }}>{v}</T></View>;
 
 const st = StyleSheet.create({
+  playBtn: { width: 32, height: 32, borderRadius: 16, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center', marginLeft: 26 },
   luxTabs: { flexDirection: 'row', gap: 6, padding: 5, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.06)', marginBottom: 4 },
   luxTab: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 11, borderRadius: 12 },
   top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 12 },

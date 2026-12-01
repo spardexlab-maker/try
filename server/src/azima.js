@@ -37,6 +37,7 @@ async function cfg() {
 const ADMIN_PHONE = () => (process.env.AZIMA_ADMIN_PHONE || '').replace(/\D/g, '').replace(/^0/, '964');
 const KINDS = ['wedding', 'henna', 'mashya', 'engagement', 'opening', 'graduation', 'birthday', 'aqiqa', 'other'];
 const PRESET_MUSIC = ['oud', 'qanun', 'zaffa', 'piano'];
+const isTrack = (m) => /^t:[a-z0-9_]{2,20}$/.test(m || ''); // تسجيلات جاهزة بـ /music
 
 const parseDesign = (id) => { const m = /^p(\d+)-s(\d+)-o(\d+)$/.exec(id || ''); return m ? { p: +m[1], s: +m[2], o: +m[3] } : null; };
 const isLux = (id) => { const m = /^lux-(\d\d)$/.exec(id || ''); return !!m && +m[1] >= 1 && +m[1] <= 24; }; // المجموعة الفاخرة (مدفوعة دائماً)
@@ -100,7 +101,7 @@ function cleanEvent(e) {
     design: e.design, header: String(e.header || '').slice(0, 30) || null, text_id: String(e.text_id || '').slice(0, 30) || null,
     custom_text: e.custom_text ? String(e.custom_text).slice(0, 2000) : null, fields: JSON.stringify(fields),
     photo_url: isOurFile(e.photo_url) ? e.photo_url : null,
-    music: e.music && (PRESET_MUSIC.includes(e.music) || isOurFile(e.music)) ? e.music : null,
+    music: e.music && (PRESET_MUSIC.includes(e.music) || isTrack(e.music) || isOurFile(e.music)) ? e.music : null,
     rsvp: e.rsvp === false || e.rsvp === 0 ? 0 : 1,
   };
 }

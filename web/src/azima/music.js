@@ -1,11 +1,16 @@
-// موسيقى جاهزة مولّدة بالمتصفح (بدون حقوق نشر) + تشغيل ملف صوتي يرفعه المستخدم
+// الموسيقى: تسجيلات حقيقية (ملكية عامة / CC0 / CC BY-SA — المصادر بـ public/music/CREDITS.md)
+// + نغمات مولّدة بالمتصفح + ملف صوتي يرفعه المستخدم
+import { TRACKS } from './tracks';
+export { TRACKS };
 export const MUSIC = [
   ['', 'بدون موسيقى'],
-  ['oud', 'عود هادئ 🪕'],
-  ['qanun', 'قانون فرح 🎶'],
-  ['zaffa', 'دفوف زفّة 🥁'],
-  ['piano', 'بيانو ناعم 🎹'],
+  ...TRACKS.map(([k, t]) => [k, t]),
+  ['oud', 'عود مولّد 🪕'],
+  ['qanun', 'قانون مولّد 🎶'],
+  ['zaffa', 'دفوف مولّدة 🥁'],
+  ['piano', 'بيانو مولّد 🎹'],
 ];
+export const trackUrl = (k) => (TRACKS.some(([x]) => x === k) ? `/music/${k.slice(2)}.mp3` : null);
 
 // مقام حجاز على ري: D Eb F# G A Bb C D
 const HIJAZ = [146.83, 155.56, 185.0, 196.0, 220.0, 233.08, 261.63, 293.66, 311.13, 369.99, 392.0, 440.0];
@@ -86,7 +91,8 @@ const PATTERNS = {
 // يرجع كائن تحكم { stop }
 export function playMusic(music) {
   if (!music) return { stop() {} };
-  if (music.startsWith('/uploads/') || /^https?:\/\//.test(music)) {
+  if (trackUrl(music)) music = trackUrl(music);
+  if (music.startsWith('/music/') || music.startsWith('/uploads/') || /^https?:\/\//.test(music)) {
     const a = new Audio(music); a.loop = true; a.volume = 0.6;
     a.play().catch(() => {});
     return { stop() { a.pause(); } };
